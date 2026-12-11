@@ -35,5 +35,5 @@ def mini_bench(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 @pytest.fixture(scope="session")
 def mini_bench_without_gold(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """Built in-process MetaMetro bench with no ground_truth/ (3 unitigs)."""
+    """Built in-process MetaMetro bench (3 unitigs) whose ground_truth/ has genome tables but no taxon_nodes.tsv."""
     return _build_bench(tmp_path_factory, "mock_chain")

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from pathlib import Path
 
 from paragvae import __version__
 from paragvae.baseline import ARMS, CLUSTERINGS, run_pipeline
@@ -37,10 +38,23 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _check_output(output: str) -> None:
+    """Fail before training when -o/--output cannot be written."""
+    if output in {"", "-"}:
+        return
+    target = Path(output)
+    if target.is_dir():
+        raise IsADirectoryError(f"output path is a directory: {target}")
+    parent = target.parent
+    if not parent.is_dir():
+        raise FileNotFoundError(f"output directory does not exist: {parent}")
+
+
 def main(argv: list[str] | None = None) -> int:
     """Parse arguments, run one arm, and write the JSON result.
 
-    Returns 0 on success and 1 when the input cannot be used. Argument
+    Returns 0 on success and 1 when the input or the output path cannot be
+    used. Argument
     errors, including a missing input, exit with status 2.
     """
     parser = _parser()
@@ -54,6 +68,7 @@ def main(argv: list[str] | None = None) -> int:
     if not input_path:
         parser.error("an input is required: a built MetaMetro bench directory or a CGT directory")
     try:
+        _check_output(args.output)
         result = run_pipeline(
             input_path,
             arm=args.arm,
@@ -64,7 +79,7 @@ def main(argv: list[str] | None = None) -> int:
             patience=args.patience,
             lr=args.lr,
         )
-    except (FileNotFoundError, ValueError) as exc:
+    except (OSError, ValueError) as exc:
         print(f"paragvae: error: {exc}", file=sys.stderr)
         return 1
     text = json.dumps(result, indent=2)

@@ -48,7 +48,7 @@ def run_pipeline(
     ``indices.npy``; its ``metadata.yaml`` file is accepted too). ``None``
     raises ``ValueError``; a path that does not exist raises
     ``FileNotFoundError``. ``kmeans`` uses ``n_clusters``, or the number of gold
-    classes of a bench. ``metrics`` is ``None`` when there is no gold.
+    classes of a bench; it is rejected for the other clusterings. ``metrics`` is ``None`` when there is no gold.
     """
     if input_path is None:
         raise ValueError(
@@ -60,6 +60,9 @@ def run_pipeline(
         raise ValueError(f"unknown clustering {clustering!r}; choose one of {', '.join(CLUSTERINGS)}")
     if n_clusters is not None and int(n_clusters) < 2:
         raise ValueError("n_clusters must be at least 2")
+    if n_clusters is not None and clustering != "kmeans":
+        raise ValueError(f"n_clusters only applies to kmeans, not to {clustering}")
+    _check_training(max_epochs, patience, lr)
     loaded = _load_input(Path(input_path))
 
     from paragvae import __version__
@@ -115,6 +118,38 @@ def run_pipeline(
     }
 
 
+def _check_training(max_epochs: object, patience: object, lr: object) -> None:
+    import math
+
+    for name, value in (("max_epochs", max_epochs), ("patience", patience)):
+        try:
+            number = int(value)  # type: ignore[call-overload]
+        except (TypeError, ValueError):
+            raise ValueError(f"{name} must be an integer of at least 1, not {value!r}") from None
+        if number != value or number < 1:
+            raise ValueError(f"{name} must be an integer of at least 1, not {value!r}")
+    try:
+        rate = float(lr)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        raise ValueError(f"lr must be a finite number greater than 0, not {lr!r}") from None
+    if not math.isfinite(rate) or rate <= 0:
+        raise ValueError(f"lr must be a finite number greater than 0, not {lr!r}")
+
+
+def _check_yaml(path: Path) -> None:
+    """Raise ValueError when a YAML file cannot be read as a mapping."""
+    import yaml
+
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as exc:
+        raise ValueError(f"{path} is not valid YAML: {' '.join(str(exc).split())}") from exc
+    except UnicodeDecodeError as exc:
+        raise ValueError(f"{path} is not valid YAML: {exc}") from exc
+    if data is not None and not isinstance(data, dict):
+        raise ValueError(f"{path}: YAML root must be a mapping, not {type(data).__name__}")
+
+
 def _load_input(path: Path) -> _Input:
     if not path.exists():
         raise FileNotFoundError(f"input path does not exist: {path}")
@@ -128,8 +163,10 @@ def _load_input(path: Path) -> _Input:
             )
     path = path.resolve()
     if (path / "manifest.yaml").is_file():
+        _check_yaml(path / "manifest.yaml")
         return _load_bench(path)
     if _is_cgt_dir(path):
+        _check_yaml(path / "metadata.yaml")
         return _load_cgt(path)
     raise ValueError(
         f"{path} is neither a MetaMetro bench (no manifest.yaml) nor a CGT directory "

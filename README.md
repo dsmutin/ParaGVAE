@@ -74,9 +74,10 @@ paragvae INPUT [--arm gcn] [--clustering kmeans] [--n-clusters K] [--seed 0] [-o
 
 - `INPUT` (or `-i/--input INPUT`) is a built MetaMetro bench directory (`manifest.yaml` with `status: built`) or a CGT directory (`metadata.yaml`, `indptr.npy`, `indices.npy`; the CGT's `metadata.yaml` also works). A contract-only bench, a missing path, or any other directory is an error (exit 1). No input is an argument error (exit 2).
 - `--arm` is `gcn` (default), `sage`, `gat`, or `transformer`, trained with the standard loss on the CGT features and topology.
-- `--clustering` is `kmeans` (default), `hdbscan`, or `vamb`. `kmeans` uses `--n-clusters`, or the number of gold taxa of a bench; a CGT or a bench without `ground_truth/` needs `--n-clusters` for `kmeans`.
-- `--seed` (default 0) seeds training and clustering. `--max-epochs` (60), `--patience` (8), and `--lr` (0.05) match `configs/datasets.yaml`.
-- `-o/--output` is a file path, or `-` (default) for stdout.
+- `--clustering` is `kmeans` (default), `hdbscan`, or `vamb`. `kmeans` uses `--n-clusters`, or the number of gold taxa of a bench; a CGT or a bench without `ground_truth/taxon_nodes.tsv` needs `--n-clusters` for `kmeans`. `--n-clusters` with `hdbscan` or `vamb` is an error. A `k` above the node count is clamped to the node count.
+- `--seed` (default 0) seeds training and `kmeans` clustering. `vamb` always uses its own fixed seed 0 and `hdbscan` takes no seed, so `--seed` changes only their training.
+- `--max-epochs` (60) and `--patience` (8) must be at least 1, and `--lr` (0.05) must be finite and greater than 0. The defaults match `configs/datasets.yaml`.
+- `-o/--output` is a file path, or `-` (default) for stdout. It is checked before training: its directory must exist and it must not be an existing directory. A bad input or output exits 1 with `paragvae: error: ...`; a missing input or unknown flag exits 2.
 
 The JSON has `status` (`ok`), `ok`, `input_path`, `input_kind` (`metametro_bench` or `cgt`), `paragvae_version`, `arm`, `n_layers`, `loss`, `clustering`, `seed`, `n_nodes`, `n_edges`, `n_features`, `embedding_dim`, `epochs`, `stopped_early`, `n_clusters`, `cluster_sizes`, `node_ids`, `clusters` (one cluster id per node, in `node_ids` order), and `metrics`. `metrics` is `null` without gold; on a bench with `ground_truth/taxon_nodes.tsv` it holds `f1`, `ari`, `n_labelled`, and `n_classes` from `paragvae.score.evaluate`, the registry score. The same run is `paragvae.baseline.run_pipeline(input_path, arm=..., clustering=..., n_clusters=..., seed=...)` in Python.
 
