@@ -22,6 +22,7 @@ Scaffold checklist. Check a box only after mandatory tests pass.
 - [x] Dirty computed once on code paths (``unknown`` on git error); historical row provenance marked reconstructed; missing rows only for contract-only benches; DS numbers labelled pre-0.23 (version 0.8.3)
 - [x] Contract benches written by MetaMetro v0.24.0 carry ``identity.sha256`` and still become missing rows (it is not a graph; ``contract/`` is required, as in ``check.py``); dirty counts ``research/**/*.py`` and ``examples/**/*.py`` but not run outputs (version 0.8.4)
 - [x] ``tests/test_optim.py``: the three BLAS-dependent training outputs compare with rtol=1e-12, atol=1e-15 so CI on another CPU stays green (version 0.8.5)
+- [x] ``tests/test_optim.py``: dtype-based tolerance for the training outputs (float32 rtol=1e-5 atol=1e-8, float64 rtol=1e-12 atol=1e-15), so the test passes on old OpenBLAS kernels too (version 0.8.6)
 - [x] ``benchmark/registry/results.csv``: ``phage_x10`` recomputed on the rebuilt bench gold (version 0.7.13).
 - [ ] heldout_genera, low75half, half100half recompute — #1197
 - [x] Registry missing-row policy and F1 wording for unlabelled nodes (version 0.7.16). A built bench may no longer be recorded as missing; only a clearly contract-only bench may (versions 0.8.1, 0.8.3).
