@@ -12,7 +12,7 @@ src/paragvae/          the tool
   ds/                  error analysis (loading and the tables/charts it writes)
   cli, baseline, graphs, train, study
 tests/                 mandatory vs optional pytest
-examples/toy/          end-to-end run of the baseline CLI
+examples/toy/          end-to-end CLI run on an in-process MetaMetro bench
 examples/DS/           thin entry points; the analysis code is src/paragvae/ds
 cite/                  BibTeX for integrated third-party tools
 agents/                portable rules and skills (any IDE)
@@ -20,11 +20,11 @@ agents/                portable rules and skills (any IDE)
 
 New methods and new analysis code go under `src/paragvae/models/` or `src/paragvae/ds/`. Do not add a second package tree or a sibling checkout for a method that belongs in this tool. Benchmark result tables are not part of this layout; do not start a new results tree beside `src/`.
 
-CLI (`paragvae.cli`) calls the baseline pipeline and returns `{status, ok, input_path}`.
+CLI (`paragvae.cli`) calls `paragvae.baseline.run_pipeline`, which trains one arm on a built MetaMetro bench or a CGT directory, clusters the embedding, and returns `{status, ok, input_path, ...}` with the clusters and, when the bench has gold, `metrics` (see the README). `run_pipeline` without an input raises `ValueError`.
 
 Contracts, test data, and integrative testing are on the [GitHub wiki](https://github.com/dsmutin/ParaGVAE/wiki). There is no `wiki/` tree in this repository.
 
-Replace baseline bodies with real implementations. Keep the documented return keys until you change the contract on the [wiki Contracts page](https://github.com/dsmutin/ParaGVAE/wiki/Contracts) and the tests together.
+Keep the documented `run_pipeline` return keys until you change the contract on the [wiki Contracts page](https://github.com/dsmutin/ParaGVAE/wiki/Contracts) and the tests together.
 
 ## Testing architecture
 

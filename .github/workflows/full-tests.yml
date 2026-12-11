@@ -1,6 +1,6 @@
 name: full tests
 
-# The toy example is the baseline CLI. It does not load a benchbuild directory.
+# The toy example runs the CLI on the in-process bench bubble_strain_3_n50.
 # Completion graphs are MetaMetro benches and are not built in this workflow.
 
 on:
