@@ -1,7 +1,7 @@
 hand-written historical attribution; not generated automatically
 
 trained_at: 2026-11-20 16:07:53–16:08:09 Europe/Moscow (MSK)
-source: reconstructed from tests_outs/paragvae-compat/registry-1171/start.txt (16:07:53) and registry-1171/run.log (finished 16:08:09, 15.916s real)
+source: reconstructed from tests_outs/paragvae-compat/registry-1171/start.txt (16:07:53) and registry-1171/run.log (15.916s real; the 16:08:09 end is derived as 16:07:53 + 15.916s, run.log has no clock time)
 
 # This file is not the output of write_run_provenance. A resumed run that
 # computes no new ok rows must not overwrite it.

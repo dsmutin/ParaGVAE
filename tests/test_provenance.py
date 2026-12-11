@@ -533,3 +533,141 @@ def test_ds_analyze_records_bench_dir_and_identity(
     assert f"bench_dir: {bench}" in text
     assert f"identity: {digest}" in text
     assert "example: toy" in text
+
+
+def _tracked_outputs_repo(path: Path) -> None:
+    """A clean repo that tracks research and DS outputs next to the code that makes them."""
+    import subprocess
+
+    _init_code_repo(path)
+    files = {
+        "research/run_hypothesis.py": "x = 1\n",
+        "research/loss/results.csv": "a\n1\n",
+        "research/loss/README.md": "loss\n",
+        "examples/DS/roxel/analyze.py": "x = 1\n",
+        "examples/DS/roxel/summary.json": "{}\n",
+        "examples/DS/run_all.py": "x = 1\n",
+    }
+    for name, text in files.items():
+        target = path / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+    subprocess.run(["git", "-C", str(path), "add", "-A"], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(path), "commit", "-m", "outputs"], check=True, capture_output=True)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "research/loss/results.csv",
+        "research/loss/README.md",
+        "research/new_hypothesis/results.csv",
+        "examples/DS/roxel/summary.json",
+        "examples/DS/roxel/nodes.csv",
+        "benchmark/registry/results.csv",
+    ],
+)
+def test_rewritten_run_outputs_do_not_make_the_tree_dirty(tmp_path: Path, name: str) -> None:
+    """Outputs of a run under research/ and examples/ are not code (P6')."""
+    from paragvae.run_record import working_tree_dirty
+
+    repo = tmp_path / "clone"
+    repo.mkdir()
+    _tracked_outputs_repo(repo)
+    assert working_tree_dirty(repo) == "false"
+    target = repo / name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("changed output\n", encoding="utf-8")
+    assert working_tree_dirty(repo) == "false"
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "research/run_hypothesis.py",
+        "research/loss/extra.py",
+        "examples/DS/roxel/analyze.py",
+        "examples/DS/run_all.py",
+        "examples/DS/new_ds/analyze.py",
+    ],
+)
+def test_changed_research_or_example_code_makes_the_tree_dirty(tmp_path: Path, name: str) -> None:
+    """Code under research/ and examples/ (including DS analyze.py) counts (P6')."""
+    from paragvae.run_record import working_tree_dirty
+
+    repo = tmp_path / "clone"
+    repo.mkdir()
+    _tracked_outputs_repo(repo)
+    assert working_tree_dirty(repo) == "false"
+    target = repo / name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("x = 2\n", encoding="utf-8")
+    assert working_tree_dirty(repo) == "true"
+
+
+def test_git_missing_from_path_records_dirty_unknown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A missing git binary (OSError) is unknown, not clean (P6c)."""
+    from paragvae.run_record import working_tree_dirty
+
+    repo = tmp_path / "clone"
+    repo.mkdir()
+    _init_code_repo(repo)
+    assert working_tree_dirty(repo) == "false"
+    monkeypatch.setenv("PATH", str(tmp_path / "no-such-bin"))
+    assert working_tree_dirty(repo) == "unknown"
+
+
+def test_main_records_dirty_true_on_a_dirty_tree(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """main() passes the real flag to every row and the sidecar, never a constant (N4b)."""
+    import csv
+
+    import run_registry
+    from test_registry_missing import _built_heldout
+
+    repo = tmp_path / "clone"
+    repo.mkdir()
+    _init_code_repo(repo)
+    (repo / "src" / "changed.py").write_text("x = 1\n", encoding="utf-8")
+    monkeypatch.setattr(run_registry, "ROOT", repo)
+    monkeypatch.setattr("paragvae.run_record._PACKAGE_ROOT", repo)
+    root = _built_heldout(tmp_path / "built")
+    _stub_ok_run(monkeypatch, tmp_path, {"heldout_genera": root})
+    monkeypatch.setattr(run_registry, "OUT", repo / "benchmark" / "registry")
+    run_registry.main([])
+    rows = list(csv.DictReader((repo / "benchmark" / "registry" / "row_provenance.csv").open(encoding="utf-8")))
+    assert len(rows) >= 2
+    assert {row["dirty"] for row in rows} == {"true"}
+    sidecar = (repo / "benchmark" / "registry" / "provenance.txt").read_text(encoding="utf-8")
+    assert "dirty: true" in sidecar
+
+
+def test_main_computes_dirty_once_and_reuses_it_for_rows_and_sidecar(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The start-of-run value is used for every row and the sidecar (P6d, P6e)."""
+    import csv
+
+    import run_registry
+    from paragvae import run_record
+    from test_registry_missing import _built_heldout
+
+    calls: list[int] = []
+
+    def counted(folder, **kwargs):
+        calls.append(1)
+        return "true" if len(calls) == 1 else "false"
+
+    monkeypatch.setattr(run_record, "working_tree_dirty", counted)
+    root = _built_heldout(tmp_path / "built")
+    _stub_ok_run(monkeypatch, tmp_path, {"heldout_genera": root})
+    run_registry.main([])
+    assert len(calls) == 1
+    out = tmp_path / "out"
+    rows = list(csv.DictReader((out / "row_provenance.csv").open(encoding="utf-8")))
+    assert len(rows) >= 2
+    assert {row["dirty"] for row in rows} == {"true"}
+    assert "dirty: true" in (out / "provenance.txt").read_text(encoding="utf-8")

@@ -382,13 +382,16 @@ def _bench_manifest_status(root: Path) -> str | None:
 
 
 def _has_graph_artifacts(root: Path) -> bool:
-    """True when the directory has a graph or identity, as in MetaMetro check.py."""
+    """True when the directory has a built graph, as in MetaMetro check.py.
+
+    ``identity.sha256`` is not a graph: MetaMetro writes it into every
+    contract-only bench too, so it must not count here.
+    """
     folder = Path(root)
     return (
         (folder / "cfa").is_dir()
         or (folder / "cdbg").is_dir()
         or (folder / "cgt").is_dir()
-        or (folder / "identity.sha256").is_file()
     )
 
 
@@ -396,14 +399,15 @@ def _bench_allows_missing(root: Path) -> bool:
     """True only for a clearly contract-only bench.
 
     Matches MetaMetro ``check_bench_directory``: ``status`` must be exactly
-    ``contract`` and there must be no ``cfa/``, ``cdbg/``, ``cgt/``, or
-    ``identity.sha256``. Every other status, including a typo, ``Built``,
-    ``present``, ``missing``, an unreadable manifest, or ``contract`` with a
-    graph or identity, is not allowed to become a missing row.
+    ``contract``, the bench must have a ``contract/`` directory, and there
+    must be no ``cfa/``, ``cdbg/``, or ``cgt/``. ``identity.sha256`` is
+    expected in a contract bench and is ignored. Every other status,
+    including a typo, ``Built``, ``present``, ``missing``, an unreadable
+    manifest, or ``contract`` with a graph or without ``contract/``, is not
+    allowed to become a missing row.
     """
     folder = Path(root)
-    has_graph = _has_graph_artifacts(folder)
-    if has_graph:
+    if _has_graph_artifacts(folder) or not (folder / "contract").is_dir():
         return False
     status = _bench_manifest_status(folder)
     return status == "contract"
@@ -451,7 +455,7 @@ def _built_bench_damage(name: str, path: Path) -> FileNotFoundError | None:
     return FileNotFoundError(
         f"{prefix} {', '.join(parts)} at {root}. "
         "A missing row is allowed only when the bench is clearly contract-only "
-        "(manifest status contract, and no cfa/, cdbg/, cgt/, or identity.sha256)."
+        "(manifest status contract, a contract/ directory, and no cfa/, cdbg/, or cgt/)."
     )
 
 
@@ -459,7 +463,7 @@ def _missing_load_reason(name: str, path: Path) -> str | None:
     """Return a precise reason if a failed load may be recorded as missing.
 
     A missing row is allowed only when the bench is clearly contract-only
-    (manifest status ``contract`` and no graph or identity). Otherwise a
+    (manifest status ``contract``, a ``contract/`` directory, and no graph). Otherwise a
     lost ``cdbg/metadata.yaml``, assembly report, or ``ground_truth/``
     must stop the run.
     """

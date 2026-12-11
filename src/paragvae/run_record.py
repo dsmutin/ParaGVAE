@@ -31,11 +31,14 @@ ROW_PROVENANCE_FIELDS = (
     "source",
 )
 
-# Paths that count as code when recording dirty. Run outputs under
-# benchmark/ and examples/ are excluded so writing results cannot set the flag.
+# Paths that count as code when recording dirty. Run outputs (benchmark/,
+# research/*/results.csv, examples/DS/*/summary.json and the like) are
+# excluded so writing results cannot set the flag. In a git pathspec "*"
+# also matches "/", so these two patterns cover every nested .py file.
 CODE_DIRTY_PATHS = (
     "src",
-    "research",
+    "research/*.py",
+    "examples/*.py",
     "configs",
     "scripts",
     "tests",
@@ -70,8 +73,8 @@ def recorded_git_commit(value: str, *, what: str) -> str:
 def working_tree_dirty(folder: Path, *, paths: tuple[str, ...] = CODE_DIRTY_PATHS) -> str:
     """Return ``true``, ``false``, or ``unknown`` for uncommitted code changes.
 
-    Only ``paths`` are inspected (code, not ``benchmark/`` or ``examples/``
-    outputs). A git error is recorded as ``unknown``, not as clean.
+    Only ``paths`` are inspected (code, not ``benchmark/``, ``research/`` or
+    ``examples/`` outputs). A git error is recorded as ``unknown``, not as clean.
     """
     try:
         done = subprocess.run(
