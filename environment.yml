@@ -1,4 +1,4 @@
-# metametro>=0.24.0 is required and is not a conda package.
+# metametro>=0.30.8 is required and is not a conda package.
 # After `conda env create -f environment.yml` and `conda activate paragvae`,
 # install the pinned MetaMetro tag with `bash scripts/ci_install_metametro.sh`
 # (used locally and in GitHub Actions) or `pip install -e <MetaMetro> --no-deps`.
