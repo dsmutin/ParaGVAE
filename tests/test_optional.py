@@ -36,8 +36,10 @@ def test_optional_toy_example_runs_end_to_end(repo_root: Path) -> None:
     payload = json.loads(proc.stdout)
     assert payload["status"] == "ok"
     assert payload["ok"] is True
-    assert payload["n_nodes"] > 0
+    assert payload["n_nodes"] == 205
+    assert payload["n_clusters"] == 3
     assert isinstance(payload["metrics"]["f1"], float)
+    assert 0.0 <= payload["metrics"]["f1"] <= 1.0
 
 
 @pytest.mark.parametrize("arch", ["mixhop", "jknet", "gps", "unet", "han", "diffpool"])
@@ -64,6 +66,22 @@ def test_optional_sota_encoders_train_on_inprocess_bench(tmp_path: Path, arch: s
         patience=3,
         lr=0.05,
     )
+    out0 = train_architecture(
+        architecture=arch,
+        features=graph.vae_features,
+        indptr=indptr,
+        indices=indices,
+        n_layers=2,
+        hidden=16,
+        latent=8,
+        seed=0,
+        max_epochs=0,
+        patience=3,
+        lr=0.05,
+    )
     emb = np.asarray(out.embedding)
+    emb0 = np.asarray(out0.embedding)
+    assert out.epochs_ran >= 1
     assert emb.shape == (graph.vae_features.shape[0], 8)
     assert np.isfinite(emb).all()
+    assert not np.allclose(emb, emb0)

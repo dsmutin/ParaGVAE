@@ -21,7 +21,9 @@ def contig_f1(true_labels: np.ndarray, pred_labels: np.ndarray) -> float:
     - They remain in the precision denominator ``len(pred_labels)``, so
       unlabelled nodes lower precision and F1.
     - A predicted cluster whose majority true label is below 0 is left
-      unmatched and contributes 0 to ``matched``.
+      unmatched and contributes 0 to ``matched``. Ties for the majority go to
+      the smallest label id (``np.unique`` + ``np.argmax``), so a tie between
+      ``-1`` and a genome label also leaves the cluster unmatched.
     - ARI (in ``evaluate``), not this function, drops negative-label nodes
       entirely.
     """

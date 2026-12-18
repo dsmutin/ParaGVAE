@@ -50,7 +50,7 @@ def test_amber_load_gold_csv_branch_and_validation(tmp_path: Path) -> None:
 def test_suite_load_graphs_bubble_and_gold(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("VAEGBIN_DATA", raising=False)
     monkeypatch.delenv("VAEGBIN_GOLD_BUBBLE", raising=False)
-    cfg = {"datasets": ["bubble"], "amber": "auto", "gold": {}}
+    cfg = {"bundles": {}, "amber": "auto", "gold": {}}
     graphs = load_graphs(cfg)
     assert len(graphs) == 1
     assert graphs[0].name == "metametro_bubble"
@@ -126,12 +126,14 @@ def test_ds_analyze_core_metrics() -> None:
     assert np.isfinite(dists).all()
     assert dists[0] == pytest.approx(dists[1])
     assert dists[2] == pytest.approx(dists[3])
+    assert (dists > 0.3).all()
+    assert dists[0] == pytest.approx(2.0 / np.sqrt(3.0))
 
     x = np.arange(12, dtype=float)
     y = np.array([0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1])
     sp = spearman_with_permutation(x, y, seed=0)
-    assert np.isfinite(sp["rho"])
-    assert 0.0 <= sp["permutation_p"] <= 1.0
+    assert sp["rho"] > 0.7
+    assert sp["permutation_p"] < 0.05
 
     rc = route_cohesion(
         colors=np.ones((8, 1), dtype=np.int8),
