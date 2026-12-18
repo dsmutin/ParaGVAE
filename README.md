@@ -39,7 +39,7 @@ pip install -e . --no-deps
 
 `scripts/ci_install_metametro.sh` installs the pinned MetaMetro tag (`PIN`) in editable mode; it is used both locally and in GitHub Actions. If you already have a local MetaMetro checkout at or above `PIN`, install it with `pip install -e /path/to/MetaMetro --no-deps` instead.
 
-`environment.yml` sets `PYTHONPATH=src` and pins Python 3.12. `pip install -e . --no-deps` puts the `paragvae` CLI on `PATH`. The C++ trainer is compiled on first use.
+`environment.yml` sets `PYTHONPATH=src` and pins Python 3.12. ParaGVAE is supported from a repository checkout (`pip install -e . --no-deps`), because `cpp/`, `configs/`, and `scripts/` are resolved relative to the checkout root; `recipe/meta.yaml` reflects this checkout-based layout and the same conda runtime packages (with `metametro` installed separately from git). The editable install puts the `paragvae` CLI on `PATH`, and the C++ trainer is compiled on first use.
 
 ## Usage
 
