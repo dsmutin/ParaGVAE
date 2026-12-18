@@ -48,6 +48,7 @@ Scaffold checklist. Check a box only after mandatory tests pass.
 - [x] Install `paragvae` editable in `scripts/ci_install_metametro.sh` so `paragvae --version` is on `PATH` after the documented install; align `environment.yml` and wiki `How-to-install.md` (#265; version 0.9.12)
 - [x] Backfill `todo.md` with historical 0.3–0.7.x feature milestones (DS, SOTA/candidates, completion/heldout/registry, ToCUMG) (#269; version 0.9.13)
 - [x] Fix stale docstrings in `completion.py`, `heldout.py`, `graphs.py::StudyGraph`, and `train.py` (#273; version 0.9.14)
+- [x] Document in `CONTRIBUTING.md` that MetaMetro is required for `pytest -m mandatory` and tests fail with `ImportError` instead of skipping (#309; version 0.9.15)
 - [ ] Decide whether to add SOTA encoders (`mixhop`, `jknet`, `gps`, `unet`, `han`, `diffpool`) to `research/run_registry.py::ARMS` and publish updated `benchmark/registry/results.csv` (#244; awaiting Daniil)
 - [x] ``benchmark/registry/results.csv``: ``phage_x10`` recomputed on the rebuilt bench gold (version 0.7.13).
 - [ ] heldout_genera, low75half, half100half recompute — #1197
