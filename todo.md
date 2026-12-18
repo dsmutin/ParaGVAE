@@ -51,6 +51,7 @@ Scaffold checklist. Check a box only after mandatory tests pass.
 - [x] Document in `CONTRIBUTING.md` that MetaMetro is required for `pytest -m mandatory` and tests fail with `ImportError` instead of skipping (#309; version 0.9.15)
 - [x] Align `recipe/meta.yaml` runtime dependencies with `environment.yml`, fix `../VERSION` path, and document checkout-only support in `README.md` and `recipe/meta.yaml` (#311; version 0.9.16)
 - [x] Populate `cite/tools.bib` with verified BibTeX entries for integrated tools (AMBER, hdbscan, VAMB, scikit-learn, MEGAHIT, Kraken 2, InSilicoSeq, MetaMetro) (#330; version 0.9.17)
+- [x] Resolve `VAEGBIN_DATA` via `suite._configured_path` in `ds/load.py::_vaegbin` and call `ensure_metametro()` in `load_phage` (#332; version 0.9.18)
 - [ ] Decide whether to add SOTA encoders (`mixhop`, `jknet`, `gps`, `unet`, `han`, `diffpool`) to `research/run_registry.py::ARMS` and publish updated `benchmark/registry/results.csv` (#244; awaiting Daniil)
 - [x] ``benchmark/registry/results.csv``: ``phage_x10`` recomputed on the rebuilt bench gold (version 0.7.13).
 - [ ] heldout_genera, low75half, half100half recompute — #1197

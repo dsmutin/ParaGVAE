@@ -16,7 +16,9 @@ def _config() -> dict:
 
 
 def _vaegbin() -> Path:
-    return Path(_config()["vaegbin_data"])
+    from paragvae.suite import _configured_path
+
+    return _configured_path(_config().get("vaegbin_data"), "VAEGBIN_DATA")
 
 
 def _metametro_work(name: str) -> Path:
@@ -120,8 +122,9 @@ def load_phage() -> dict:
     """T-phage CGT. The tensor feature is out_degree. Coverage and sequence come from the CFA."""
     root = _metametro_work("phage_x10")
     cgt_dir = root / "cgt"
-    from paragvae.metametro_path import training_arrays
+    from paragvae.metametro_path import ensure_metametro, training_arrays
 
+    ensure_metametro()
     from metametro import load_cgt
 
     tensor = load_cgt(cgt_dir)

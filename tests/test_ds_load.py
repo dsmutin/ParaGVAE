@@ -1,4 +1,4 @@
-"""Mandatory: DS phage loader checks for a colour palette."""
+"""Mandatory: DS loader checks for colour palette, VAEGBIN_DATA, and MetaMetro (#332)."""
 
 from __future__ import annotations
 
@@ -6,6 +6,8 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+
+from paragvae.ds import load as ds_load
 
 pytestmark = pytest.mark.mandatory
 
@@ -42,3 +44,41 @@ def test_load_phage_requires_a_colour_palette(tmp_path: Path, monkeypatch: pytes
     )
     with pytest.raises(FileNotFoundError, match="colour palette"):
         load_phage()
+
+
+def test_vaegbin_raises_when_config_empty_and_env_unset(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("VAEGBIN_DATA", raising=False)
+    monkeypatch.setattr(ds_load, "_config", lambda: {"vaegbin_data": ""})
+    with pytest.raises(ValueError, match="VAEGBIN_DATA"):
+        ds_load._vaegbin()
+
+
+def test_vaegbin_uses_env_when_config_empty(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("VAEGBIN_DATA", str(tmp_path))
+    monkeypatch.setattr(ds_load, "_config", lambda: {"vaegbin_data": ""})
+    assert ds_load._vaegbin() == tmp_path
+
+
+def test_vaegbin_prefers_explicit_config_path(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv("VAEGBIN_DATA", raising=False)
+    monkeypatch.setattr(ds_load, "_config", lambda: {"vaegbin_data": str(tmp_path)})
+    assert ds_load._vaegbin() == tmp_path
+
+
+def test_load_phage_calls_ensure_metametro(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import paragvae.metametro_path as mp
+
+    monkeypatch.setattr(ds_load, "_metametro_work", lambda _name: tmp_path)
+
+    def _boom() -> None:
+        raise RuntimeError("ensure_metametro_called")
+
+    monkeypatch.setattr(mp, "ensure_metametro", _boom)
+    with pytest.raises(RuntimeError, match="ensure_metametro_called"):
+        ds_load.load_phage()
