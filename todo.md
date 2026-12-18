@@ -29,6 +29,7 @@ Scaffold checklist. Check a box only after mandatory tests pass.
 - [x] Remove hard-coded `conda-pkgs` hdbscan path from `research/run_registry.py` and add `src` to `sys.path` so it runs without `PYTHONPATH` (#214; version 0.9.3)
 - [x] Compute all prose numbers in `examples/DS/run_all.py::_index` from `summary.json`, `associations.csv`, `nodes.csv`, and `routes.csv` instead of literals (#236; version 0.9.4)
 - [x] Expose public `save_chart` (with `_save_chart` alias) in `paragvae.ds.analyze` and `examples/DS/lib.py`, fix `examples/DS/spb_transit/analyze.py`, and add mandatory import tests for all `examples/DS/*/analyze.py` (#285; version 0.9.5)
+- [x] Add `DS examples` check step to `.github/workflows/full-tests.yml` covering all `examples/DS/*/analyze.py`, `run_all.py::_index`, and full `run_all.py` when `VAEGBIN_DATA` is set (#554; version 0.9.6)
 - [x] ``benchmark/registry/results.csv``: ``phage_x10`` recomputed on the rebuilt bench gold (version 0.7.13).
 - [ ] heldout_genera, low75half, half100half recompute — #1197
 - [x] Registry missing-row policy and F1 wording for unlabelled nodes (version 0.7.16). A built bench may no longer be recorded as missing; only a clearly contract-only bench may (versions 0.8.1, 0.8.3).

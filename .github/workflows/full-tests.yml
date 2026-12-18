@@ -35,6 +35,43 @@ jobs:
       - name: Toy example
         timeout-minutes: 15
         run: python examples/toy/run.py
+      - name: DS examples (imports, index, and full run when data present)
+        timeout-minutes: 30
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import importlib.util
+          import shutil
+          import sys
+          import tempfile
+          from pathlib import Path
+
+          root = Path("examples/DS")
+          sys.path[:0] = [str(root), "src"]
+          scripts = sorted(root.glob("*/analyze.py")) + [root / "run_all.py"]
+          for script in scripts:
+              print(f"DS import check: {script}", flush=True)
+              spec = importlib.util.spec_from_file_location(f"ci_ds_{script.parent.name}_{script.stem}", script)
+              mod = importlib.util.module_from_spec(spec)
+              spec.loader.exec_module(mod)
+              if script.name == "run_all.py":
+                  with tempfile.TemporaryDirectory() as tmp:
+                      tmp_root = Path(tmp)
+                      for name in mod.EXAMPLES:
+                          dest = tmp_root / name
+                          dest.mkdir()
+                          for fname in ("summary.json", "associations.csv", "nodes.csv", "routes.csv"):
+                              src = root / name / fname
+                              if src.is_file():
+                                  shutil.copy2(src, dest / fname)
+                      rendered = mod._index(tmp_root)
+                      expected = (root / "README.md").read_text(encoding="utf-8")
+                      assert rendered == expected, "examples/DS/README.md is out of date with _index()"
+                      print("DS _index check: OK", flush=True)
+          PY
+          if [[ -n "${VAEGBIN_DATA:-}" ]]; then
+            python examples/DS/run_all.py
+          fi
       - name: Extra examples and vignettes
         timeout-minutes: 60
         run: |
