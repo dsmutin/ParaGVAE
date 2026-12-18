@@ -22,3 +22,8 @@ fi
 python -m pip install -e "${ROOT}" --no-deps
 python -c 'import metametro; print("metametro", metametro.__version__)'
 git -C "${ROOT}" rev-parse --short HEAD
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [[ -f "${REPO_ROOT}/pyproject.toml" ]]; then
+  python -m pip install -e "${REPO_ROOT}" --no-deps --no-build-isolation
+fi

@@ -1,7 +1,9 @@
 # metametro>=0.30.8 is required and is not a conda package.
 # After `conda env create -f environment.yml` and `conda activate paragvae`,
-# install the pinned MetaMetro tag with `bash scripts/ci_install_metametro.sh`
-# (used locally and in GitHub Actions) or `pip install -e <MetaMetro> --no-deps`.
+# run `bash scripts/ci_install_metametro.sh` (installs the pinned MetaMetro tag
+# and `paragvae` in editable mode so the `paragvae` console script is on PATH),
+# or install a local MetaMetro checkout with `pip install -e <MetaMetro> --no-deps`
+# followed by `pip install -e . --no-deps`.
 name: paragvae
 channels:
   - conda-forge

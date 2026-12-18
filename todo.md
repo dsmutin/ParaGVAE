@@ -35,6 +35,7 @@ Scaffold checklist. Check a box only after mandatory tests pass.
 - [x] Document and pin `contig_f1` unlabelled (`-1`) policy in `score.py`, wiki `How-we-score.md`, and `tests/test_score.py` (#240; version 0.9.9)
 - [x] Fix `methods.md` to reflect that SOTA encoders (`mixhop`, `jknet`, `gps`, `unet`, `han`, `diffpool`) are implemented and tested in `src/paragvae/models/sota.py` while not yet in `research/run_registry.py::ARMS` (#244; version 0.9.10)
 - [x] Remove duplicate `research/*/results.csv` tables, write hypothesis results only to `benchmark/<h>/results.csv`, and document `benchmark/` in `CONTRIBUTING.md` (#262; version 0.9.11)
+- [x] Install `paragvae` editable in `scripts/ci_install_metametro.sh` so `paragvae --version` is on `PATH` after the documented install; align `environment.yml` and wiki `How-to-install.md` (#265; version 0.9.12)
 - [ ] Decide whether to add SOTA encoders (`mixhop`, `jknet`, `gps`, `unet`, `han`, `diffpool`) to `research/run_registry.py::ARMS` and publish updated `benchmark/registry/results.csv` (#244; awaiting Daniil)
 - [x] ``benchmark/registry/results.csv``: ``phage_x10`` recomputed on the rebuilt bench gold (version 0.7.13).
 - [ ] heldout_genera, low75half, half100half recompute — #1197
