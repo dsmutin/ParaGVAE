@@ -33,6 +33,8 @@ Scaffold checklist. Check a box only after mandatory tests pass.
 - [x] Bump MetaMetro pin to `v0.30.8` (`ci_install_metametro.sh`, `REQUIRED_METAMETRO`, `pyproject.toml`, `environment.yml`) and check `manifest.yaml` `status == "built"` in `test_geometric_gold.py` (version 0.9.7)
 - [x] Replace optional placeholder with real optional tests (toy CLI + SOTA encoders), tighten `test_version.py`, and add fixture tests for `cache`, `amber` CSV, `suite`, `completion`, `heldout`, and `ds.analyze` (#239; version 0.9.8)
 - [x] Document and pin `contig_f1` unlabelled (`-1`) policy in `score.py`, wiki `How-we-score.md`, and `tests/test_score.py` (#240; version 0.9.9)
+- [x] Fix `methods.md` to reflect that SOTA encoders (`mixhop`, `jknet`, `gps`, `unet`, `han`, `diffpool`) are implemented and tested in `src/paragvae/models/sota.py` while not yet in `research/run_registry.py::ARMS` (#244; version 0.9.10)
+- [ ] Decide whether to add SOTA encoders (`mixhop`, `jknet`, `gps`, `unet`, `han`, `diffpool`) to `research/run_registry.py::ARMS` and publish updated `benchmark/registry/results.csv` (#244; awaiting Daniil)
 - [x] ``benchmark/registry/results.csv``: ``phage_x10`` recomputed on the rebuilt bench gold (version 0.7.13).
 - [ ] heldout_genera, low75half, half100half recompute — #1197
 - [x] Registry missing-row policy and F1 wording for unlabelled nodes (version 0.7.16). A built bench may no longer be recorded as missing; only a clearly contract-only bench may (versions 0.8.1, 0.8.3).
