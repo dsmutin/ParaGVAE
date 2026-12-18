@@ -190,7 +190,15 @@ def test_published_identity_of_a_built_geometric_bench(alias: str, bench: str) -
     not hard-coded here.
     """
     folder = geometric_bench_dir(alias)
-    built = (folder / "manifest.yaml").is_file() or (folder / "identity.sha256").is_file()
+    manifest_path = folder / "manifest.yaml"
+    built = False
+    if manifest_path.is_file():
+        import yaml
+
+        manifest = yaml.safe_load(manifest_path.read_text(encoding="utf-8")) or {}
+        built = manifest.get("status") == "built" and (
+            (folder / "cfa").is_dir() or (folder / "cgt").is_dir()
+        )
     prefix = GEOMETRIC_IDENTITY_PREFIXES[bench]
     if not built:
         pytest.skip(

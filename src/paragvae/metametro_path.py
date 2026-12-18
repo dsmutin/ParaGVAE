@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-REQUIRED_METAMETRO = "0.24.0"
+REQUIRED_METAMETRO = "0.30.8"
 
 
 def ensure_metametro() -> str:

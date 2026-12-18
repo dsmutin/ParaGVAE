@@ -25,13 +25,20 @@ pytestmark = pytest.mark.mandatory
 
 
 def _contract_only(tmp_path: Path, *, assembly_report: bool = True) -> Path:
-    """The layout of a ``status: contract`` bench: pin and abundance, no graph."""
+    """The layout MetaMetro v0.24.0 writes for a status: contract bench.
+
+    Mirrors bench/build.py::_community with execute=False: contract/, the
+    gold abundance, manifest.yaml, and identity.sha256 (contract_identity).
+    No cfa/, cdbg/ or cgt/. The real bench carries identity.sha256, so the
+    fixture must too (R1 round 4).
+    """
     root = tmp_path / "bacteria_species_20_heldout" / "megahit" / "reads100000"
     (root / "contract").mkdir(parents=True)
     (root / "ground_truth").mkdir()
     (root / "contract" / "accessions.tsv").write_text("accession\n", encoding="utf-8")
     (root / "ground_truth" / "abundance.csv").write_text("accession,abundance\n", encoding="utf-8")
     (root / "manifest.yaml").write_text("bench: bacteria_species_20_heldout\nstatus: contract\n", encoding="utf-8")
+    (root / "identity.sha256").write_text("1a9018e2563d43dbf6887399fdbde3a75270e023469df7d18a5a578abe52939a\n", encoding="utf-8")
     if assembly_report:
         raw = root.parents[1] / "data" / "raw"
         raw.mkdir(parents=True)
@@ -317,9 +324,9 @@ def test_non_contract_only_bench_raises_when_an_artifact_is_lost(
     assert not (tmp_path / "out" / "results.csv").is_file()
 
 
-@pytest.mark.parametrize("artifact", ["cfa", "cdbg", "cgt", "identity"])
+@pytest.mark.parametrize("artifact", ["cfa", "cdbg", "cgt"])
 @pytest.mark.parametrize("lost", ["ground_truth", "report"])
-def test_contract_with_a_graph_or_identity_raises_when_an_artifact_is_lost(
+def test_contract_with_a_graph_raises_when_an_artifact_is_lost(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, artifact: str, lost: str
 ) -> None:
     import shutil
@@ -327,10 +334,7 @@ def test_contract_with_a_graph_or_identity_raises_when_an_artifact_is_lost(
     import run_registry
 
     root = _contract_only(tmp_path / f"contract-{artifact}-{lost}")
-    if artifact == "identity":
-        (root / "identity.sha256").write_text("abc\n", encoding="utf-8")
-    else:
-        (root / artifact).mkdir()
+    (root / artifact).mkdir()
     if lost == "ground_truth":
         shutil.rmtree(root / "ground_truth")
     else:
@@ -356,3 +360,60 @@ def test_unreadable_manifest_without_a_contract_dir_raises(
     with pytest.raises(FileNotFoundError, match="missing row is allowed only"):
         run_registry.main()
     assert not (tmp_path / "out" / "results.csv").is_file()
+
+
+def test_contract_bench_with_identity_sha256_writes_missing_rows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """identity.sha256 is not a graph: MetaMetro writes it into every contract bench (R1 round 4)."""
+    import run_registry
+
+    root = _contract_only(tmp_path / "unbuilt")
+    assert (root / "identity.sha256").is_file()
+    assert run_registry._bench_allows_missing(root)
+    assert not run_registry._has_graph_artifacts(root)
+    assert run_registry._missing_load_reason("heldout_genera", root) == "bench not built: no cdbg"
+    _patch_main(monkeypatch, tmp_path / "out", {"heldout_genera": root})
+    run_registry.main()
+    rows = list(csv.DictReader((tmp_path / "out" / "results.csv").open(encoding="utf-8")))
+    assert rows and {row["status"] for row in rows} == {"missing"}
+    assert {row["note"] for row in rows} == {"bench not built: no cdbg"}
+
+
+def test_contract_status_without_a_contract_dir_raises(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """MetaMetro check.py rejects status contract without contract/; so do we."""
+    import shutil
+
+    import run_registry
+
+    root = _contract_only(tmp_path / "no-contract-dir")
+    shutil.rmtree(root / "contract")
+    assert run_registry._bench_manifest_status(root) == "contract"
+    assert not run_registry._bench_allows_missing(root)
+    _patch_main(monkeypatch, tmp_path / "out", {"heldout_genera": root})
+    with pytest.raises(FileNotFoundError, match="missing row is allowed only"):
+        run_registry.main()
+    assert not (tmp_path / "out" / "results.csv").is_file()
+
+
+def test_unreadable_status_with_a_contract_dir_raises(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An unreadable status never becomes missing rows, even with contract/ (R1c-old)."""
+    import run_registry
+
+    root = _contract_only(tmp_path / "unreadable")
+    (root / "manifest.yaml").write_text(": : not yaml [\n", encoding="utf-8")
+    assert (root / "contract").is_dir()
+    assert not any((root / name).exists() for name in ("cfa", "cdbg", "cgt"))
+    assert run_registry._bench_manifest_status(root) is None
+    assert not run_registry._bench_allows_missing(root)
+    _patch_main(monkeypatch, tmp_path / "out", {"heldout_genera": root})
+    with pytest.raises(FileNotFoundError, match="missing row is allowed only"):
+        run_registry.main()
+    assert not (tmp_path / "out" / "results.csv").is_file()
+    (root / "manifest.yaml").unlink()
+    assert run_registry._bench_manifest_status(root) is None
+    assert not run_registry._bench_allows_missing(root)

@@ -60,4 +60,4 @@ The archive is `/mnt/tank/scratch/dsmutin/archive/bioinformatics/2026/AIRI_may`.
 | Graph construction | assembly with top-5 neighbours, coverage, k-mer, GC | archive graph configs |
 | Colouring | taxon PCA and Kraken probabilities, plus `conflict_resolve` without a new training run | colored-suite configs |
 
-Graph U-Net, MixHop, GPS, JKNet, HAN, and DiffPool are not implemented in this repository.
+Graph U-Net (`unet`), MixHop (`mixhop`), GPS (`gps`), JKNet (`jknet`), HAN (`han`), and DiffPool (`diffpool`) are implemented and tested in `src/paragvae/models/sota.py` (dispatched via `paragvae.models.arch.train_architecture`), but are intentionally not included in `research/run_registry.py::ARMS` or `benchmark/registry/results.csv` yet.

@@ -140,13 +140,16 @@ def _cluster(embedding: np.ndarray, n_groups: int, seed: int) -> np.ndarray:
     return model.fit_predict(np.asarray(embedding, dtype=np.float64))
 
 
-def _save_chart(chart: alt.Chart, dest: Path) -> None:
+def save_chart(chart: alt.Chart, dest: Path) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     chart.save(str(dest.with_suffix(".html")))
     try:
         chart.save(str(dest.with_suffix(".png")), scale_factor=2)
     except Exception as error:  # noqa: BLE001 — HTML remains if the PNG converter fails
         dest.with_suffix(".png_error.txt").write_text(str(error), encoding="utf-8")
+
+
+_save_chart = save_chart
 
 
 def _degree_chart(frame: pd.DataFrame) -> alt.Chart:
@@ -353,10 +356,10 @@ def analyze(
     frame.to_csv(out / "nodes.csv", index=False)
     assoc.to_csv(out / "associations.csv", index=False)
     pd.DataFrame(scores).to_csv(out / "fits.csv", index=False)
-    _save_chart(_degree_chart(frame), out / "error_by_degree")
-    _save_chart(_boundary_chart(frame), out / "error_by_boundary")
-    _save_chart(_class_chart(frame), out / "error_by_class")
-    _save_chart(_association_chart(assoc), out / "associations")
+    save_chart(_degree_chart(frame), out / "error_by_degree")
+    save_chart(_boundary_chart(frame), out / "error_by_boundary")
+    save_chart(_class_chart(frame), out / "error_by_class")
+    save_chart(_association_chart(assoc), out / "associations")
     summary = {
         "name": name,
         "n": int(len(labels)),

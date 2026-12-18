@@ -12,7 +12,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from lib import _save_chart, analyze, route_cohesion  # noqa: E402
+from lib import analyze, route_cohesion, save_chart  # noqa: E402
 from load import load_geometric, training_budget  # noqa: E402
 
 
@@ -88,7 +88,7 @@ def main() -> None:
         )
         .properties(width=360, height=240, title="Route cohesion in the type embedding")
     )
-    _save_chart(chart, out / "route_cohesion")
+    save_chart(chart, out / "route_cohesion")
     note = (
         "\n## Routes\n\n"
         "A route is a multi-label colour, so it is not the k-means target. "

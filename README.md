@@ -28,14 +28,18 @@ configs/datasets.yaml
 
 ## Install
 
-Conda is the supported install:
+Conda is the supported install. MetaMetro is a required dependency that is not on conda, so install it into the environment right after creating it (without MetaMetro, `pytest -m mandatory` fails):
 
 ```bash
 conda env create -f environment.yml
 conda activate paragvae
+bash scripts/ci_install_metametro.sh
+pip install -e . --no-deps
 ```
 
-`environment.yml` sets `PYTHONPATH=src` and pins Python 3.12. The C++ trainer is compiled on first use.
+`scripts/ci_install_metametro.sh` installs the pinned MetaMetro tag (`PIN`) in editable mode; it is used both locally and in GitHub Actions. If you already have a local MetaMetro checkout at or above `PIN`, install it with `pip install -e /path/to/MetaMetro --no-deps` instead.
+
+`environment.yml` sets `PYTHONPATH=src` and pins Python 3.12. ParaGVAE is supported from a repository checkout (`pip install -e . --no-deps`), because `cpp/`, `configs/`, and `scripts/` are resolved relative to the checkout root; `recipe/meta.yaml` reflects this checkout-based layout and the same conda runtime packages (with `metametro` installed separately from git). The editable install puts the `paragvae` CLI on `PATH`, and the C++ trainer is compiled on first use.
 
 ## Usage
 
@@ -62,7 +66,29 @@ python research/run_all.py
 
 Paths, the score definition, and the recorded means are in [docs/reproduction.md](docs/reproduction.md), [docs/metametro.md](docs/metametro.md), and [docs/findings.md](docs/findings.md). Charts are under `benchmark/`.
 
-`paragvae --version` prints the `VERSION` file. `paragvae` writes the scaffold JSON (`status`, `ok`, `input_path`). Hypothesis runs are the scripts above.
+`paragvae --version` prints the `VERSION` file. Hypothesis runs are the scripts above.
+
+### Command line
+
+`paragvae` trains one arm on one graph, clusters the embedding, and writes JSON:
+
+```bash
+paragvae INPUT [--arm gcn] [--clustering kmeans] [--n-clusters K] [--seed 0] [-o result.json]
+```
+
+- `INPUT` (or `-i/--input INPUT`) is a built MetaMetro bench directory (`manifest.yaml` with `status: built`) or a CGT directory (`metadata.yaml`, `indptr.npy`, `indices.npy`; the CGT's `metadata.yaml` also works). A contract-only bench, a missing path, or any other directory is an error (exit 1). No input is an argument error (exit 2).
+- `--arm` is `gcn` (default), `sage`, `gat`, or `transformer`, trained with the standard loss on the CGT features and topology.
+- `--clustering` is `kmeans` (default), `hdbscan`, or `vamb`. `kmeans` uses `--n-clusters`, or the number of gold taxa of a bench; a CGT or a bench without `ground_truth/taxon_nodes.tsv` needs `--n-clusters` for `kmeans`. `--n-clusters` with `hdbscan` or `vamb` is an error. A `k` above the node count is clamped to the node count.
+- `--seed` (default 0) seeds training and `kmeans` clustering. `vamb` always uses its own fixed seed 0 and `hdbscan` takes no seed, so `--seed` changes only their training.
+- `--max-epochs` (60) and `--patience` (8) must be at least 1, and `--lr` (0.05) must be finite and greater than 0. The defaults match `configs/datasets.yaml`.
+- `-o/--output` is a file path, or `-` (default) for stdout. It is checked before training: its directory must exist and it must not be an existing directory. A bad input or output exits 1 with `paragvae: error: ...`; a missing input or unknown flag exits 2.
+
+The JSON has `status` (`ok`), `ok`, `input_path`, `input_kind` (`metametro_bench` or `cgt`), `paragvae_version`, `arm`, `n_layers`, `loss`, `clustering`, `seed`, `n_nodes`, `n_edges`, `n_features`, `embedding_dim`, `epochs`, `stopped_early`, `n_clusters`, `cluster_sizes`, `node_ids`, `clusters` (one cluster id per node, in `node_ids` order), and `metrics`. `metrics` is `null` without gold; on a bench with `ground_truth/taxon_nodes.tsv` it holds `f1`, `ari`, `n_labelled`, and `n_classes` from `paragvae.score.evaluate`, the registry score. The same run is `paragvae.baseline.run_pipeline(input_path, arm=..., clustering=..., n_clusters=..., seed=...)` in Python.
+
+```bash
+python -c "from metametro.bench import build; build('bubble_strain_3_n50', outdir='/tmp/b3')"
+paragvae /tmp/b3 --arm gcn --seed 0 -o /tmp/b3.json
+```
 
 Bundle folders come from `VAEGBIN_DATA` or `vaegbin_data` in `configs/datasets.yaml`. Gold tables for AMBER come from the `gold:` map in that file or from `VAEGBIN_GOLD_<NAME>` (for example `VAEGBIN_GOLD_STRONG100`). A gold file is a CAMI TSV or a CSV with `contig_id`, `genome_id`, and `length`.
 

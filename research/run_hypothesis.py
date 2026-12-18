@@ -34,7 +34,7 @@ def write_provenance(dest: Path, hypothesis: str, config: dict, *, dirty: str | 
 
 
 def main(hypothesis: str, graphs=None, config=None) -> Path:
-    """Write ``research/<hypothesis>/results.csv`` and return that path."""
+    """Write ``benchmark/<hypothesis>/results.csv`` and return that path."""
     config = config or load_config()
     from paragvae.run_record import working_tree_dirty
 
@@ -63,8 +63,6 @@ def main(hypothesis: str, graphs=None, config=None) -> Path:
                     f"epochs={row['epochs_ran']} f1={row['f1']} ari={row['ari']} amber_f1={row['amber_f1']}",
                     flush=True,
                 )
-    out = ROOT / "research" / hypothesis
-    out.mkdir(parents=True, exist_ok=True)
     bench.mkdir(parents=True, exist_ok=True)
     if skipped:
         with (bench / "skipped.csv").open("w", encoding="utf-8", newline="") as handle:
@@ -73,13 +71,12 @@ def main(hypothesis: str, graphs=None, config=None) -> Path:
             writer.writerows(skipped)
     if not rows:
         raise RuntimeError(f"no arms ran for {hypothesis}")
-    dest = out / "results.csv"
+    dest = bench / "results.csv"
     fields = list(rows[0])
-    for path in (dest, bench / "results.csv"):
-        with path.open("w", encoding="utf-8", newline="") as handle:
-            writer = csv.DictWriter(handle, fieldnames=fields)
-            writer.writeheader()
-            writer.writerows(rows)
+    with dest.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
     save_charts(rows, bench)
     write_provenance(bench, hypothesis, config, dirty=dirty)
     return dest

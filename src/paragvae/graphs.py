@@ -18,8 +18,9 @@ class StudyGraph:
     ``different_pairs`` are single-copy marker pairs from VAEGbin
     (``all_different.npy``). They are an auxiliary loss index, not colours
     and not ground-truth genome ids. ``vae_features`` are the published
-    latent matrix. ``raw_features`` are k-mer and depth channels used only
-    by the joint-training arm.
+    latent matrix. ``raw_features`` are k-mer and depth channels used by the raw-feature
+    arms (including ``raw``/``joint`` and ``knn_kmer``) and as the k-means
+    fallback when a CGT carries no composition colours.
     """
 
     name: str
