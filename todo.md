@@ -31,6 +31,7 @@ Scaffold checklist. Check a box only after mandatory tests pass.
 - [x] Expose public `save_chart` (with `_save_chart` alias) in `paragvae.ds.analyze` and `examples/DS/lib.py`, fix `examples/DS/spb_transit/analyze.py`, and add mandatory import tests for all `examples/DS/*/analyze.py` (#285; version 0.9.5)
 - [x] Add `DS examples` check step to `.github/workflows/full-tests.yml` covering all `examples/DS/*/analyze.py`, `run_all.py::_index`, and full `run_all.py` when `VAEGBIN_DATA` is set (#554; version 0.9.6)
 - [x] Bump MetaMetro pin to `v0.30.8` (`ci_install_metametro.sh`, `REQUIRED_METAMETRO`, `pyproject.toml`, `environment.yml`) and check `manifest.yaml` `status == "built"` in `test_geometric_gold.py` (version 0.9.7)
+- [x] Replace optional placeholder with real optional tests (toy CLI + SOTA encoders), tighten `test_version.py`, and add fixture tests for `cache`, `amber` CSV, `suite`, `completion`, `heldout`, and `ds.analyze` (#239; version 0.9.8)
 - [x] ``benchmark/registry/results.csv``: ``phage_x10`` recomputed on the rebuilt bench gold (version 0.7.13).
 - [ ] heldout_genera, low75half, half100half recompute — #1197
 - [x] Registry missing-row policy and F1 wording for unlabelled nodes (version 0.7.16). A built bench may no longer be recorded as missing; only a clearly contract-only bench may (versions 0.8.1, 0.8.3).
