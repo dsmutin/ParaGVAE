@@ -27,6 +27,7 @@ Scaffold checklist. Check a box only after mandatory tests pass.
 - [x] CLI checks ``-o`` before training; malformed or non-mapping YAML input, ``--n-clusters`` with vamb/hdbscan, and invalid lr/max_epochs/patience exit 1 with a message (review of #245 F1, F3-F6; version 0.9.1)
 - [x] Document MetaMetro installation (`scripts/ci_install_metametro.sh` or editable checkout) in README, `environment.yml`, CONTRIBUTING, and wiki `Package-layout` (#208, #553; version 0.9.2)
 - [x] Remove hard-coded `conda-pkgs` hdbscan path from `research/run_registry.py` and add `src` to `sys.path` so it runs without `PYTHONPATH` (#214; version 0.9.3)
+- [x] Compute all prose numbers in `examples/DS/run_all.py::_index` from `summary.json`, `associations.csv`, `nodes.csv`, and `routes.csv` instead of literals (#236; version 0.9.4)
 - [x] ``benchmark/registry/results.csv``: ``phage_x10`` recomputed on the rebuilt bench gold (version 0.7.13).
 - [ ] heldout_genera, low75half, half100half recompute — #1197
 - [x] Registry missing-row policy and F1 wording for unlabelled nodes (version 0.7.16). A built bench may no longer be recorded as missing; only a clearly contract-only bench may (versions 0.8.1, 0.8.3).
