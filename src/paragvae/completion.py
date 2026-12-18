@@ -1,7 +1,7 @@
 """Graphs for the completion benchmarks.
 
 ``heldout_genera``, ``low75half``, and ``half100half`` are CDBG unitig graphs.
-Evaluation labels are species ids from the assembly report. Kraken calls, when
+Evaluation labels are simulated ``tax_id`` values from ``accessions.tsv`` (``role=sim``), cross-checked against the NCBI assembly report. Kraken calls, when
 the example stored them, are a separate training target for the biological
 loss. ``phage_x10`` is the MetaMetro coloured tensor. It has no Kraken call
 table, so the biological arm cannot run on it.
@@ -125,7 +125,7 @@ def _manifest_status(root: Path) -> str | None:
     return status or None
 
 
-# Each example's ``run_example.py`` points at a different NCBI assembly report.
+# Each completion example points at its own NCBI assembly report for tax_id cross-checking.
 _REPORTS = {
     "heldout_genera": "assembly_data_report.jsonl",
     "low75half": "low75_assembly_data_report.jsonl",

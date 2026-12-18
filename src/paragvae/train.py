@@ -1,4 +1,4 @@
-"""Short GCN-VAE on a coloured graph tensor.
+"""Short GCN graph autoencoder on a coloured graph tensor.
 
 The optimizer stops when held-out edge loss stalls. It does not run a fixed
 long schedule. Genome labels are never an input to the loss.

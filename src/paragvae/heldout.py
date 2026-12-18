@@ -38,8 +38,9 @@ def load_heldout_graph(
     """Load ``example`` (held-out genera or half strains).
 
     Raises ``FileNotFoundError`` when the CDBG directory is missing. A
-    synthetic CFA/CDBG is not built here.     Species ids are ``organism.taxId`` values already stored in the assembly
-    report. This function does not walk an NCBI taxdump.
+    synthetic CFA/CDBG is not built here. Evaluation labels are ``role=sim``
+    ``tax_id`` values from ``accessions.tsv``, cross-checked against
+    ``organism.taxId`` in the NCBI assembly report (no taxdump walk).
     """
     root = Path(example)
     folder = cdbg_dir(root)
@@ -85,7 +86,7 @@ def load_heldout_graph(
 
 
 def _assembly_report(example: Path) -> Path:
-    """Assembly report used by ``examples/heldout_genera/run_example.py``."""
+    """Default NCBI assembly report path used to cross-check ``accessions.tsv``."""
     return example.resolve().parents[1] / "data" / "raw" / "assembly_data_report.jsonl"
 
 
@@ -114,7 +115,7 @@ def _node_features(cdbg: object, unitigs: list) -> np.ndarray:
 def _species_by_accession(report: Path) -> dict[str, int]:
     """Map a versionless accession to ``organism.taxId``.
 
-    That is the species id used by ``examples/heldout_genera/run_example.py``.
+    Used to cross-check ``role=sim`` ``tax_id`` values from ``accessions.tsv``.
     ``checkmSpeciesTaxId`` is a different field and is not the label.
     """
     found: dict[str, int] = {}
