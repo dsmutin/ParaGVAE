@@ -19,7 +19,7 @@ cite/                  BibTeX for integrated third-party tools
 agents/                portable rules and skills (any IDE)
 ```
 
-New methods and new analysis code go under `src/paragvae/models/` or `src/paragvae/ds/`. Do not add a second package tree or a sibling checkout for a method that belongs in this tool. Benchmark result tables are not part of this layout; do not start a new results tree beside `src/`.
+New methods and new analysis code go under `src/paragvae/models/` or `src/paragvae/ds/`. Do not add a second package tree or a sibling checkout for a method that belongs in this tool. Hypothesis and registry result tables live in one place, `benchmark/<hypothesis>/` and `benchmark/registry/`. Do not duplicate result CSVs under `research/` or start another results tree beside `src/`.
 
 CLI (`paragvae.cli`) calls `paragvae.baseline.run_pipeline`, which trains one arm on a built MetaMetro bench or a CGT directory, clusters the embedding, and returns `{status, ok, input_path, ...}` with the clusters and, when the bench has gold, `metrics` (see the README). `run_pipeline` without an input raises `ValueError`.
 
@@ -73,7 +73,7 @@ Never `git push` unless the human explicitly asks. CI runs on GitHub after they 
 
 ## Benchmarks
 
-Do not add a new benchmark in this repository. Add it in MetaMetro (`metametro benchbuild`) and open a pull request there. Completion graphs are MetaMetro bench directories.
+Do not add a new benchmark dataset in this repository — add it in MetaMetro (`metametro benchbuild`) and open a pull request there. Completion graphs are MetaMetro bench directories; `benchmark/<hypothesis>/` and `benchmark/registry/` store ParaGVAE's own evaluation tables and charts.
 
 Do not hard-code a machine path. Prebuilt bundles use `VAEGBIN_DATA` and `VAEGBIN_GOLD_<NAME>`. If a bundle path is missing, stop. Gold is required only when `amber` is `true`; `auto` (the default) skips AMBER with one warning per graph when gold is unset (`run_arm` and, for the configured suite, `load_graphs`), and `false` disables it. If a graph has fewer than two usable evaluation labels (`>= 0`), `run_arm` warns once and returns `status=no_labels` with NaN ARI and F1 instead of writing 0.
 
