@@ -20,7 +20,11 @@ from pathlib import Path
 
 import numpy as np
 
-from paragvae.arch import train_architecture
+_SRC = str(Path(__file__).resolve().parents[1] / "src")
+if _SRC not in sys.path:
+    sys.path.insert(0, _SRC)
+
+from paragvae.arch import train_architecture  # noqa: E402
 from paragvae.cluster_methods import cluster_hdbscan, cluster_kmeans, cluster_vamb
 from paragvae.completion import completion_paths, load_completion
 from paragvae.metametro_path import training_arrays
@@ -155,7 +159,6 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> None:
     args = _parse_args(argv or [])
-    _prefer_extracted_hdbscan()
     from paragvae.run_record import working_tree_dirty
 
     dirty = working_tree_dirty(ROOT)
@@ -536,22 +539,6 @@ def _write(path: Path, rows: list[dict]) -> None:
         writer = csv.DictWriter(handle, fieldnames=FIELDS)
         writer.writeheader()
         writer.writerows(rows)
-
-
-def _prefer_extracted_hdbscan() -> None:
-    """Use the extracted conda-forge build when the env cannot import hdbscan.
-
-    The home quota blocked ``conda install``. The package on disk is
-    ``hdbscan 0.8.44`` (build ``py312h0ec8046_1``).
-    """
-    try:
-        import hdbscan  # noqa: F401
-    except ImportError:
-        extra = ROOT / ".." / "conda-pkgs" / "hdbscan-0.8.44-py312h0ec8046_1" / "lib" / "python3.12" / "site-packages"
-        if extra.is_dir():
-            import sys
-
-            sys.path.insert(0, str(extra.resolve()))
 
 
 def _chart(rows: list[dict]) -> None:
