@@ -14,6 +14,7 @@ src/paragvae/          the tool
 tests/                 mandatory vs optional pytest
 examples/toy/          end-to-end CLI run on an in-process MetaMetro bench
 examples/DS/           thin entry points; the analysis code is src/paragvae/ds
+scripts/               MetaMetro pin and install helper (`ci_install_metametro.sh`)
 cite/                  BibTeX for integrated third-party tools
 agents/                portable rules and skills (any IDE)
 ```
@@ -60,7 +61,11 @@ Starting value: `0.0.1`.
 ```bash
 conda env create -f environment.yml
 conda activate paragvae
+bash scripts/ci_install_metametro.sh
+pip install -e . --no-deps
 ```
+
+`scripts/ci_install_metametro.sh` is the single source of truth for the MetaMetro `PIN` tag and installs it into the active environment (locally and in CI). You may substitute `pip install -e /path/to/MetaMetro --no-deps` for a local checkout at or above `PIN`.
 
 ## GitHub
 

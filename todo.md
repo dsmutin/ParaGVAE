@@ -25,6 +25,7 @@ Scaffold checklist. Check a box only after mandatory tests pass.
 - [x] ``tests/test_optim.py``: dtype-based tolerance for the training outputs (float32 rtol=1e-5 atol=1e-8, float64 rtol=1e-12 atol=1e-15), so the test passes on old OpenBLAS kernels too (version 0.8.6)
 - [x] ``paragvae`` CLI and ``run_pipeline`` run one arm on a built MetaMetro bench or a CGT directory and return clusters and gold metrics instead of the scaffold JSON (#245, version 0.9.0)
 - [x] CLI checks ``-o`` before training; malformed or non-mapping YAML input, ``--n-clusters`` with vamb/hdbscan, and invalid lr/max_epochs/patience exit 1 with a message (review of #245 F1, F3-F6; version 0.9.1)
+- [x] Document MetaMetro installation (`scripts/ci_install_metametro.sh` or editable checkout) in README, `environment.yml`, CONTRIBUTING, and wiki `Package-layout` (#208, #553; version 0.9.2)
 - [x] ``benchmark/registry/results.csv``: ``phage_x10`` recomputed on the rebuilt bench gold (version 0.7.13).
 - [ ] heldout_genera, low75half, half100half recompute — #1197
 - [x] Registry missing-row policy and F1 wording for unlabelled nodes (version 0.7.16). A built bench may no longer be recorded as missing; only a clearly contract-only bench may (versions 0.8.1, 0.8.3).

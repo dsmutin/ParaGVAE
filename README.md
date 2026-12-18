@@ -28,14 +28,18 @@ configs/datasets.yaml
 
 ## Install
 
-Conda is the supported install:
+Conda is the supported install. MetaMetro is a required dependency that is not on conda, so install it into the environment right after creating it (without MetaMetro, `pytest -m mandatory` fails):
 
 ```bash
 conda env create -f environment.yml
 conda activate paragvae
+bash scripts/ci_install_metametro.sh
+pip install -e . --no-deps
 ```
 
-`environment.yml` sets `PYTHONPATH=src` and pins Python 3.12. The C++ trainer is compiled on first use.
+`scripts/ci_install_metametro.sh` installs the pinned MetaMetro tag (`PIN`) in editable mode; it is used both locally and in GitHub Actions. If you already have a local MetaMetro checkout at or above `PIN`, install it with `pip install -e /path/to/MetaMetro --no-deps` instead.
+
+`environment.yml` sets `PYTHONPATH=src` and pins Python 3.12. `pip install -e . --no-deps` puts the `paragvae` CLI on `PATH`. The C++ trainer is compiled on first use.
 
 ## Usage
 
