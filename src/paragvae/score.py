@@ -15,10 +15,15 @@ from sklearn.metrics import adjusted_rand_score
 def contig_f1(true_labels: np.ndarray, pred_labels: np.ndarray) -> float:
     """Majority-label precision and recall, returned as their harmonic mean.
 
-    Nodes with a true label below 0 are excluded from recall (they do not
-    enlarge any true-class size). They remain in the precision denominator
-    ``len(pred_labels)``, so unlabelled nodes can still lower F1. ARI, not
-    this function, drops those nodes entirely.
+    Nodes with a true label below 0 are treated as unlabelled:
+    - They are excluded from the recall denominator (they do not enlarge any
+      true-class size).
+    - They remain in the precision denominator ``len(pred_labels)``, so
+      unlabelled nodes lower precision and F1.
+    - A predicted cluster whose majority true label is below 0 is left
+      unmatched and contributes 0 to ``matched``.
+    - ARI (in ``evaluate``), not this function, drops negative-label nodes
+      entirely.
     """
     true_labels = np.asarray(true_labels)
     pred_labels = np.asarray(pred_labels)
