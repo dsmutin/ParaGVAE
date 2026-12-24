@@ -83,7 +83,7 @@ Do not copy an evaluation target into graph features or colours. The simulated t
 
 ## MetaMetro tensor
 
-MetaMetro (`>= PIN`, currently `v0.30.8` in `scripts/ci_install_metametro.sh`) is a required dependency of this environment and of `pytest -m mandatory`. Mandatory tests that depend on MetaMetro are never skipped when it is absent — they fail with `ImportError`. For a local run, install it with `bash scripts/ci_install_metametro.sh` (or `pip install -e /path/to/MetaMetro --no-deps`, see the README Install section). Do not hard-code a path to its checkout in source, tests, configs, or examples.
+MetaMetro (`>= PIN`, currently `v0.37.0` in `scripts/ci_install_metametro.sh`) is a required dependency of this environment and of `pytest -m mandatory`. Mandatory tests that depend on MetaMetro are never skipped when it is absent — they fail with `ImportError`. For a local run, install it with `bash scripts/ci_install_metametro.sh` (or `pip install -e /path/to/MetaMetro --no-deps`, see the README Install section). Do not hard-code a path to its checkout in source, tests, configs, or examples.
 
 Train and score on a MetaMetro coloured graph tensor (`Cgt`). Do not keep a second graph schema, and do not hand-build the CSR, features, or colours that MetaMetro already writes. If the input is still an assembly, CFA, or CDBG, call MetaMetro to produce the tensor, then train on that object.
 

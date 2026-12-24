@@ -312,13 +312,31 @@ def test_dynamic_namespace_token_metadata_and_manifest_overrides(tmp_path):
     try:
         bench_dir = _build_bench_with_colourings(tmp_path, ("composition_kmeans", v1_name))
 
-        # Request by namespace token directly (blocker 4)
+        # Request by namespace token directly maps back to registered colouring name (#1373)
         mat_by_name, meta_by_name = load_bench_colour_matrix(bench_dir, (v1_name,))
         mat_by_ns, meta_by_ns = load_bench_colour_matrix(bench_dir, (v1_ns,))
         assert np.array_equal(mat_by_name, mat_by_ns)
+        assert meta_by_ns[0]["name"] == v1_name
+        assert meta_by_ns[0]["variant"] == v1_name
         assert meta_by_ns[0]["namespace"] == v1_ns
         assert meta_by_ns[0]["n_colour_ids"] == 3
         assert meta_by_name[0]["n_colour_ids"] == 3
+
+        # Direct describe_colourings call with a namespace token also records the registered name
+        from metametro.bench import load_bench_cdbg
+
+        cdbg_colors = load_bench_cdbg(bench_dir).colors or []
+        direct = describe_colourings([v1_ns], colors=cdbg_colors)
+        assert direct[0]["name"] == v1_name
+        assert direct[0]["variant"] == v1_name
+        assert direct[0]["namespace"] == v1_ns
+        assert direct[0]["n_colour_ids"] == 3
+
+        # Built-in namespace token ("composition") maps to "composition_kmeans"
+        _mat_comp, meta_comp = load_bench_colour_matrix(bench_dir, ("composition",))
+        assert meta_comp[0]["name"] == "composition_kmeans"
+        assert meta_comp[0]["variant"] == "composition_kmeans"
+        assert meta_comp[0]["namespace"] == "composition"
 
         # Manifest parameter & source overrides (kills M01, M02)
         manifest_path = bench_dir / "manifest.yaml"
@@ -402,3 +420,31 @@ def test_invalid_specs_dedup_and_no_labels_colouring_set(tmp_path):
     assert row["status"] == "no_labels"
     assert row["colouring_set"] == "none"
     assert row["coloring_source"] == "none"
+
+
+def test_metametro_037_cfa_numeric_layer_compatibility(tmp_path):
+    """MetaMetro 0.37.0 benches carrying numeric ``cfa`` annotations (#1359) load and train cleanly."""
+    ensure_metametro()
+    from metametro.bench import load_bench_cdbg
+
+    bench_dir = _build_bench_with_colourings(tmp_path, ("composition_kmeans",))
+    cdbg = load_bench_cdbg(bench_dir)
+    ann_namespaces = {ann.namespace for ann in (cdbg.annotations or [])}
+    assert "cfa" in ann_namespaces
+
+    mat, entries = load_bench_colour_matrix(bench_dir, ("composition_kmeans",))
+    assert mat.ndim == 2 and mat.shape[1] > 0 and int(mat.sum()) > 0
+    assert entries[0]["name"] == "composition_kmeans"
+    assert entries[0]["namespace"] == "composition"
+
+    graph = load_metametro_bench(bench_dir, name="bubble_cfa_037")
+    row = run_arm(
+        graph,
+        Arm("coloring", "comp_only", colourings=("composition_kmeans",), max_epochs=1, patience=1),
+        seed=0,
+        work=tmp_path / "cfa_run",
+        amber="false",
+    )
+    assert row["status"] == "ok"
+    assert row["colouring_set"] == "composition_kmeans"
+    assert row["coloring_source"] == "composition_kmeans"
