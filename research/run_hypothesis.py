@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import argparse
 import csv
 import sys
 from pathlib import Path
@@ -11,8 +12,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from paragvae.cache import save_study  # noqa: E402
+from paragvae.colourings_used import colouring_set_id, write_colourings_yaml  # noqa: E402
 from paragvae.plots import save_charts  # noqa: E402
-from paragvae.study import amber_mode, arm_is_redundant, run_arm  # noqa: E402
+from paragvae.study import Arm, amber_mode, arm_colour_matrix_and_meta, arm_is_redundant, run_arm  # noqa: E402
 from paragvae.suite import arms_for, load_config, load_graphs  # noqa: E402
 
 
@@ -22,20 +24,21 @@ def write_provenance(dest: Path, hypothesis: str, config: dict, *, dirty: str | 
 
     payload = dict(config)
     payload.setdefault("amber", "auto")
+    footer = [f"vaegbin_data: {config['vaegbin_data']}", "colourings_file: colourings.yaml"]
     write_run_provenance(
         dest,
         command=f"python research/run_hypothesis.py {hypothesis}",
         config=payload,
         header=[f"hypothesis: {hypothesis}"],
-        footer=[f"vaegbin_data: {config['vaegbin_data']}"],
+        footer=footer,
         repo_root=ROOT,
         dirty=dirty,
     )
 
 
-def main(hypothesis: str, graphs=None, config=None) -> Path:
-    """Write ``benchmark/<hypothesis>/results.csv`` and return that path."""
-    config = config or load_config()
+def main(hypothesis: str, graphs=None, config=None, *, colourings=None) -> Path:
+    """Write ``benchmark/<hypothesis>/results.csv`` and ``colourings.yaml``, returning the CSV path."""
+    config = dict(config or load_config())
     from paragvae.run_record import working_tree_dirty
 
     dirty = working_tree_dirty(ROOT)
@@ -43,17 +46,44 @@ def main(hypothesis: str, graphs=None, config=None) -> Path:
         graphs = load_graphs(config)
         for graph in graphs:
             save_study(graph)
-    arms = arms_for(hypothesis, int(config["max_epochs"]), int(config["patience"]), float(config["lr"]))
+    chosen_colourings = colourings if colourings is not None else config.get("colourings")
+    if hypothesis == "coloring" and chosen_colourings is not None:
+        config["colourings"] = chosen_colourings
+        arms = arms_for(
+            hypothesis,
+            int(config["max_epochs"]),
+            int(config["patience"]),
+            float(config["lr"]),
+            colourings=chosen_colourings,
+        )
+    else:
+        arms = arms_for(hypothesis, int(config["max_epochs"]), int(config["patience"]), float(config["lr"]))
     mode = amber_mode(config.get("amber", "auto"))
     rows = []
     bench = ROOT / "benchmark" / hypothesis
     skipped = []
+    arm_colouring_meta: dict[str, dict] = {}
+    dataset_origins: dict[str, str] = {}
     for graph in graphs:
+        if hasattr(graph, "bench_dir") and hasattr(graph, "name"):
+            dataset_origins[str(graph.name)] = (
+                f"metametro_bench:{graph.bench_dir}" if graph.bench_dir is not None else "local_non_bench"
+            )
         for arm in arms:
             if arm_is_redundant(graph, arm):
                 skipped.append({"dataset": graph.name, "arm": arm.arm, "reason": "same features as knn_vae"})
                 print(f"{graph.name} {arm.arm} skipped: same features as knn_vae", flush=True)
                 continue
+            if isinstance(arm, Arm) and hasattr(graph, "bench_dir"):
+                _mat, source, entries = arm_colour_matrix_and_meta(graph, arm)
+                arm_colouring_meta.setdefault(
+                    arm.arm,
+                    {
+                        "colouring_set": source,
+                        "requested": list(arm.colourings),
+                        "colourings_used": entries,
+                    },
+                )
             for seed in config["seeds"]:
                 job = bench / "jobs" / f"{graph.name}_{arm.arm}_{seed}"
                 row = run_arm(graph, arm, int(seed), work=job, amber=mode)
@@ -77,12 +107,29 @@ def main(hypothesis: str, graphs=None, config=None) -> Path:
         writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()
         writer.writerows(rows)
+    write_colourings_yaml(
+        bench,
+        hypothesis=hypothesis,
+        arms=arm_colouring_meta,
+        dataset_origins=dataset_origins,
+    )
     save_charts(rows, bench)
     write_provenance(bench, hypothesis, config, dirty=dirty)
     return dest
 
 
+def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Run one ParaGVAE hypothesis benchmark.")
+    parser.add_argument("hypothesis", help="Hypothesis name (e.g. feature_source, loss, coloring).")
+    parser.add_argument(
+        "--colourings",
+        action="append",
+        default=None,
+        help="Colouring set for the coloring hypothesis (repeatable, e.g. --colourings a --colourings a+b).",
+    )
+    return parser.parse_args(argv)
+
+
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        raise SystemExit("usage: run_hypothesis.py <hypothesis>")
-    print(main(sys.argv[1]))
+    args = _parse_args()
+    print(main(args.hypothesis, colourings=args.colourings))

@@ -8,7 +8,10 @@ from pathlib import Path
 
 import yaml
 
+from collections.abc import Mapping, Sequence
+
 from paragvae.amber import load_gold
+from paragvae.colourings_used import colouring_set_id, normalize_colouring_names
 from paragvae.graphs import StudyGraph, load_metametro_bubble, load_vaegbin_bundle
 from paragvae.metametro_path import ensure_metametro
 from paragvae.study import Arm, amber_mode
@@ -92,7 +95,63 @@ def load_graphs(config: dict | None = None) -> list[StudyGraph]:
     return graphs
 
 
-def arms_for(hypothesis: str, max_epochs: int, patience: int, lr: float = 0.05) -> list[Arm]:
+def parse_colouring_arms(
+    spec: object,
+    common: Mapping[str, object],
+) -> list[Arm]:
+    """Build ``coloring`` hypothesis arms from a config/CLI specification.
+
+    ``spec`` may be:
+    - ``None``: the default pair (``uncoloured`` and ``cgt_colors`` using ``composition_kmeans``).
+    - a mapping ``{arm_name: [colouring_name, ...]}`` (empty list = uncoloured).
+    - a sequence of colouring-set specs (each a string like ``"a+b"`` / ``"a,b"``
+      or a list of colouring names); an ``uncoloured`` baseline arm is included
+      first unless an empty/``"none"`` entry is already present.
+    """
+    if spec is None:
+        return [
+            Arm("coloring", "uncoloured", colors=False, **common),
+            Arm("coloring", "cgt_colors", colors=True, colourings=("composition_kmeans",), **common),
+        ]
+    arms: list[Arm] = []
+    if isinstance(spec, Mapping):
+        for arm_name, raw_names in spec.items():
+            cols = () if raw_names in (None, "", "none") else normalize_colouring_names(raw_names)
+            arms.append(Arm("coloring", str(arm_name), colors=bool(cols), colourings=cols, **common))
+        if not arms:
+            raise ValueError("colourings mapping must contain at least one arm")
+        return arms
+    items: Sequence[object] = [spec] if isinstance(spec, str) else list(spec)
+    if not items:
+        raise ValueError("colourings sequence must contain at least one colouring set")
+    seen_arm_names: set[str] = set()
+    has_uncoloured = False
+    for entry in items:
+        if entry in (None, "", "none") or (isinstance(entry, Sequence) and not isinstance(entry, str) and len(entry) == 0):
+            has_uncoloured = True
+            if "uncoloured" not in seen_arm_names:
+                arms.append(Arm("coloring", "uncoloured", colors=False, **common))
+                seen_arm_names.add("uncoloured")
+            continue
+        cols = normalize_colouring_names(entry)
+        arm_name = colouring_set_id(cols)
+        if arm_name in seen_arm_names:
+            continue
+        arms.append(Arm("coloring", arm_name, colors=True, colourings=cols, **common))
+        seen_arm_names.add(arm_name)
+    if not has_uncoloured:
+        arms.insert(0, Arm("coloring", "uncoloured", colors=False, **common))
+    return arms
+
+
+def arms_for(
+    hypothesis: str,
+    max_epochs: int,
+    patience: int,
+    lr: float = 0.05,
+    *,
+    colourings: object = None,
+) -> list[Arm]:
     """Return the arms that isolate one historical question."""
     common = {"max_epochs": max_epochs, "patience": patience, "lr": lr}
     if hypothesis == "feature_source":
@@ -108,10 +167,7 @@ def arms_for(hypothesis: str, max_epochs: int, patience: int, lr: float = 0.05) 
             for name in ("standard", "diff_c", "proxy", "contrastive")
         ]
     if hypothesis == "coloring":
-        return [
-            Arm("coloring", "uncoloured", colors=False, **common),
-            Arm("coloring", "cgt_colors", colors=True, **common),
-        ]
+        return parse_colouring_arms(colourings, common)
     if hypothesis == "graph_type":
         return [
             Arm("graph_type", "assembly", graph="assembly", **common),

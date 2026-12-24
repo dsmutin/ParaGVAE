@@ -59,7 +59,7 @@ python research/run_all.py
 |--------|----------|
 | `research/feature_source` | Frozen VAE latent versus raw k-mer and depth |
 | `research/loss` | Edge BCE, marker push, or InfoNCE |
-| `research/coloring` | With or without CGT colour channels |
+| `research/coloring` | Uncoloured versus arbitrary MetaMetro colouring sets (`--colourings` / `colourings.yaml`) |
 | `research/graph_type` | Assembly edges versus feature kNN |
 | `research/multiscale` | Degree and local clustering, or the latent alone |
 | `research/clustering` | k-means versus average-linkage |
