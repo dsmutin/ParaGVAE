@@ -116,24 +116,42 @@ def parse_colouring_arms(
     arms: list[Arm] = []
     if isinstance(spec, Mapping):
         for arm_name, raw_names in spec.items():
-            cols = () if raw_names in (None, "", "none") else normalize_colouring_names(raw_names)
+            if raw_names in (None, "", "none") or (
+                isinstance(raw_names, Sequence) and not isinstance(raw_names, str) and len(raw_names) == 0
+            ):
+                cols: tuple[str, ...] = ()
+            else:
+                cols = normalize_colouring_names(raw_names)
+                if not cols:
+                    raise ValueError(f"invalid empty colouring specification for arm {arm_name!r}: {raw_names!r}")
             arms.append(Arm("coloring", str(arm_name), colors=bool(cols), colourings=cols, **common))
         if not arms:
             raise ValueError("colourings mapping must contain at least one arm")
         return arms
-    items: Sequence[object] = [spec] if isinstance(spec, str) else list(spec)
+    if isinstance(spec, str):
+        items: Sequence[object] = [spec]
+    elif isinstance(spec, Sequence):
+        items = list(spec)
+    else:
+        raise ValueError(
+            f"colourings spec must be a mapping, string, or sequence of colouring sets, got {type(spec).__name__}"
+        )
     if not items:
         raise ValueError("colourings sequence must contain at least one colouring set")
     seen_arm_names: set[str] = set()
     has_uncoloured = False
     for entry in items:
-        if entry in (None, "", "none") or (isinstance(entry, Sequence) and not isinstance(entry, str) and len(entry) == 0):
+        if entry in (None, "", "none") or (
+            isinstance(entry, Sequence) and not isinstance(entry, str) and len(entry) == 0
+        ):
             has_uncoloured = True
             if "uncoloured" not in seen_arm_names:
                 arms.append(Arm("coloring", "uncoloured", colors=False, **common))
                 seen_arm_names.add("uncoloured")
             continue
         cols = normalize_colouring_names(entry)
+        if not cols:
+            raise ValueError(f"invalid empty colouring specification: {entry!r}")
         arm_name = colouring_set_id(cols)
         if arm_name in seen_arm_names:
             continue

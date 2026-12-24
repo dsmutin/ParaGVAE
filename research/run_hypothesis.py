@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from paragvae.cache import save_study  # noqa: E402
-from paragvae.colourings_used import colouring_set_id, write_colourings_yaml  # noqa: E402
+from paragvae.colourings_used import write_colourings_yaml  # noqa: E402
 from paragvae.plots import save_charts  # noqa: E402
 from paragvae.study import Arm, amber_mode, arm_colour_matrix_and_meta, arm_is_redundant, run_arm  # noqa: E402
 from paragvae.suite import arms_for, load_config, load_graphs  # noqa: E402
@@ -34,6 +34,26 @@ def write_provenance(dest: Path, hypothesis: str, config: dict, *, dirty: str | 
         repo_root=ROOT,
         dirty=dirty,
     )
+
+
+def _summarize_arm_metadata(dataset_meta: dict[str, dict]) -> dict[str, dict]:
+    """Summarize per-arm colouring metadata without hiding per-dataset differences."""
+    per_arm: dict[str, dict[str, dict]] = {}
+    for ds_name, ds_info in dataset_meta.items():
+        for arm_name, entry in (ds_info.get("arms") or {}).items():
+            per_arm.setdefault(arm_name, {})[ds_name] = entry
+
+    summary: dict[str, dict] = {}
+    for arm_name, by_ds in per_arm.items():
+        values = list(by_ds.values())
+        if len(values) == 1 or all(v == values[0] for v in values[1:]):
+            summary[arm_name] = dict(values[0])
+        else:
+            summary[arm_name] = {
+                "colouring_set": sorted({str(v["colouring_set"]) for v in values}),
+                "by_dataset": dict(by_ds),
+            }
+    return summary
 
 
 def main(hypothesis: str, graphs=None, config=None, *, colourings=None) -> Path:
@@ -62,13 +82,14 @@ def main(hypothesis: str, graphs=None, config=None, *, colourings=None) -> Path:
     rows = []
     bench = ROOT / "benchmark" / hypothesis
     skipped = []
-    arm_colouring_meta: dict[str, dict] = {}
+    dataset_colouring_meta: dict[str, dict] = {}
     dataset_origins: dict[str, str] = {}
     for graph in graphs:
+        origin: str | None = None
         if hasattr(graph, "bench_dir") and hasattr(graph, "name"):
-            dataset_origins[str(graph.name)] = (
-                f"metametro_bench:{graph.bench_dir}" if graph.bench_dir is not None else "local_non_bench"
-            )
+            origin = f"metametro_bench:{graph.bench_dir}" if graph.bench_dir is not None else "local_non_bench"
+            dataset_origins[str(graph.name)] = origin
+            dataset_colouring_meta.setdefault(str(graph.name), {"origin": origin, "arms": {}})
         for arm in arms:
             if arm_is_redundant(graph, arm):
                 skipped.append({"dataset": graph.name, "arm": arm.arm, "reason": "same features as knn_vae"})
@@ -76,14 +97,11 @@ def main(hypothesis: str, graphs=None, config=None, *, colourings=None) -> Path:
                 continue
             if isinstance(arm, Arm) and hasattr(graph, "bench_dir"):
                 _mat, source, entries = arm_colour_matrix_and_meta(graph, arm)
-                arm_colouring_meta.setdefault(
-                    arm.arm,
-                    {
-                        "colouring_set": source,
-                        "requested": list(arm.colourings),
-                        "colourings_used": entries,
-                    },
-                )
+                dataset_colouring_meta[str(graph.name)]["arms"][arm.arm] = {
+                    "colouring_set": source,
+                    "requested": list(arm.colourings),
+                    "colourings_used": entries,
+                }
             for seed in config["seeds"]:
                 job = bench / "jobs" / f"{graph.name}_{arm.arm}_{seed}"
                 row = run_arm(graph, arm, int(seed), work=job, amber=mode)
@@ -110,7 +128,8 @@ def main(hypothesis: str, graphs=None, config=None, *, colourings=None) -> Path:
     write_colourings_yaml(
         bench,
         hypothesis=hypothesis,
-        arms=arm_colouring_meta,
+        arms=_summarize_arm_metadata(dataset_colouring_meta),
+        datasets=dataset_colouring_meta,
         dataset_origins=dataset_origins,
     )
     save_charts(rows, bench)

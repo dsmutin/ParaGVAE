@@ -17,6 +17,7 @@ unambiguously:
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -56,19 +57,28 @@ _DEFAULT_PARAMETERS: dict[str, dict[str, Any]] = {
 }
 
 
+class _NoAliasSafeDumper(yaml.SafeDumper):
+    """Safe YAML dumper that emits human-readable output without anchors/aliases."""
+
+    def ignore_aliases(self, data: Any) -> bool:
+        return True
+
+
 def normalize_colouring_names(colourings: str | Sequence[str] | None) -> tuple[str, ...]:
     """Normalize a colouring name or sequence of names into a deduplicated tuple."""
     if colourings is None:
         return ()
     if isinstance(colourings, str):
         parts = [part.strip() for part in colourings.replace("+", ",").split(",") if part.strip()]
-    else:
+    elif isinstance(colourings, Sequence):
         parts = []
         for item in colourings:
             for part in str(item).replace("+", ",").split(","):
                 cleaned = part.strip()
                 if cleaned:
                     parts.append(cleaned)
+    else:
+        raise ValueError(f"colourings must be a string or sequence of strings, got {type(colourings).__name__}")
     return tuple(dict.fromkeys(parts))
 
 
@@ -155,16 +165,40 @@ def colour_id_counts(colors: Iterable[Mapping[str, Any]] | None) -> dict[str, in
     return result
 
 
-def _lookup_namespace(name: str) -> str | None:
+def _known_namespaces_and_reverse_map() -> tuple[set[str], dict[str, str]]:
+    """Return all known namespaces (static + dynamically registered) and namespace -> registered name."""
     ensure_metametro()
-    from metametro.bench.colourings import NAMESPACES, colouring_namespace
+    from metametro.bench.colourings import NAMESPACES, colouring_namespace, registered_names
 
+    known: set[str] = {ns for ns in NAMESPACES.values() if ns}
+    reverse: dict[str, str] = {}
+    for reg_name in registered_names():
+        ns = colouring_namespace(reg_name)
+        if ns:
+            known.add(ns)
+            reverse.setdefault(ns, reg_name)
+    return known, reverse
+
+
+def _lookup_namespace(name: str, *, colors: Iterable[Mapping[str, Any]] | None = None) -> str | None:
+    ensure_metametro()
+    from metametro.bench.colourings import colouring_namespace
+
+    if name == "as_built":
+        return None
     if name in LOCAL_KMEANS_COLOURINGS:
         return "composition"
     mapped = colouring_namespace(name)
-    if mapped is None and name in set(NAMESPACES.values()):
+    if mapped is not None:
+        return mapped
+    known, _reverse = _known_namespaces_and_reverse_map()
+    if name in known:
         return name
-    return mapped
+    if colors is not None:
+        present = {str(row.get("namespace")) for row in colors if row.get("namespace")}
+        if name in present:
+            return name
+    return None
 
 
 def resolve_colouring_namespaces(
@@ -176,22 +210,19 @@ def resolve_colouring_namespaces(
 
     Accepts any colouring registered in MetaMetro (including ones registered in
     tests via ``metametro.bench.colourings.register``) as well as any namespace
-    present on ``bench_dir``. Raises ``ValueError`` for unknown names or when a
-    local k-means variant is requested on a MetaMetro bench.
+    registered in MetaMetro or present on ``bench_dir``. Raises ``ValueError``
+    for unknown names or when a local k-means variant is requested on a
+    MetaMetro bench.
     """
     ensure_metametro()
-    from metametro.bench.colourings import NAMESPACES, colouring_namespace, registered_names
+    from metametro.bench.colourings import colouring_namespace, registered_names
 
     normalized = normalize_colouring_names(colourings)
     if not normalized:
         return []
 
     registered = set(registered_names())
-    known_namespaces = {ns for ns in NAMESPACES.values() if ns}
-    for reg_name in registered:
-        ns = colouring_namespace(reg_name)
-        if ns:
-            known_namespaces.add(ns)
+    known_namespaces, _reverse = _known_namespaces_and_reverse_map()
 
     present_namespaces: set[str] = set()
     if bench_dir is not None:
@@ -230,7 +261,8 @@ def load_bench_colour_matrix(
     """Load selected MetaMetro colouring layers from ``bench_dir`` via ``load_bench_cgt``.
 
     Raises ``ValueError`` when a colouring is unknown, absent from the bench
-    CDBG, or produces zero colour columns. Never falls back to local k-means.
+    CDBG, declares no painted nodes, or produces an empty/all-zero colour
+    matrix. Never falls back to local k-means.
     """
     ensure_metametro()
     from metametro.bench import load_bench_cdbg, load_bench_cgt
@@ -267,13 +299,36 @@ def load_bench_colour_matrix(
             "the colouring arm does not fall back to k-means."
         )
 
+    # Check each requested layer for painted nodes so an empty layer cannot hide in a multi-layer set.
+    single_cgt = None
+    empty_layers: list[str] = []
+    for name, ns in resolved:
+        if name == "as_built":
+            layer_cgt = load_bench_cgt(folder)
+        else:
+            layer_cgt = load_bench_cgt(folder, namespaces=(ns,))
+            if len(selected_namespaces) == 1 and not use_all:
+                single_cgt = layer_cgt
+        layer_mat = np.asarray(layer_cgt.node_colors, dtype=np.uint8)
+        if layer_mat.ndim != 2 or layer_mat.shape[1] == 0 or int(layer_mat.sum()) == 0:
+            empty_layers.append(name)
+
+    if empty_layers:
+        names = ", ".join(empty_layers)
+        raise ValueError(
+            f"{folder.name} has empty colour layer(s) {names} (no painted nodes); "
+            "the colouring arm does not fall back to k-means."
+        )
+
     if use_all:
         cgt = load_bench_cgt(folder)
+    elif single_cgt is not None:
+        cgt = single_cgt
     else:
         cgt = load_bench_cgt(folder, namespaces=tuple(selected_namespaces))
 
     matrix = np.asarray(cgt.node_colors, dtype=np.uint8)
-    if matrix.ndim != 2 or matrix.shape[1] == 0:
+    if matrix.ndim != 2 or matrix.shape[1] == 0 or int(matrix.sum()) == 0:
         names = ", ".join(name for name, _ns in resolved)
         raise ValueError(
             f"{folder.name} produced an empty colour matrix for {names}; "
@@ -312,7 +367,7 @@ def describe_colourings(
         if name in LOCAL_KMEANS_COLOURINGS:
             entries.append(describe_local_colouring(name))
             continue
-        namespace = _lookup_namespace(name)
+        namespace = _lookup_namespace(name, colors=colors)
         entries.append(
             {
                 "name": name,
@@ -331,7 +386,7 @@ def describe_colourings(
         if name in seen:
             continue
         seen.add(name)
-        namespace = _lookup_namespace(name)
+        namespace = _lookup_namespace(name, colors=colors)
         entries.append(
             {
                 "name": name,
@@ -366,25 +421,45 @@ def write_colourings_yaml(
     *,
     hypothesis: str,
     arms: Mapping[str, Mapping[str, Any]],
+    datasets: Mapping[str, Mapping[str, Any]] | None = None,
     dataset_origins: Mapping[str, str] | None = None,
 ) -> Path:
-    """Write ``colourings.yaml`` next to ``results.csv`` with ``colourings_used`` metadata."""
+    """Write ``colourings.yaml`` next to ``results.csv`` with per-dataset ``colourings_used`` metadata."""
     folder = Path(dest)
     folder.mkdir(parents=True, exist_ok=True)
+
     merged: list[dict[str, Any]] = []
-    seen_names: set[str] = set()
-    for arm_info in arms.values():
-        for entry in arm_info.get("colourings_used", []) or []:
-            entry_name = str(entry.get("name", ""))
-            if entry_name and entry_name not in seen_names:
-                seen_names.add(entry_name)
-                merged.append(dict(entry))
-    payload = {
+    seen_keys: set[tuple[str, str | None, str | None]] = set()
+
+    def _collect(entries: Iterable[Mapping[str, Any]] | None) -> None:
+        for entry in entries or ():
+            key = (
+                str(entry.get("name", "")),
+                None if entry.get("namespace") is None else str(entry.get("namespace")),
+                None if not isinstance(entry.get("source"), Mapping) else str(entry["source"].get("tool")),
+            )
+            if key[0] and key not in seen_keys:
+                seen_keys.add(key)
+                merged.append(copy.deepcopy(dict(entry)))
+
+    if datasets:
+        for ds_info in datasets.values():
+            for arm_info in (ds_info.get("arms") or {}).values():
+                _collect(arm_info.get("colourings_used"))
+    else:
+        for arm_info in arms.values():
+            _collect(arm_info.get("colourings_used"))
+
+    payload: dict[str, Any] = {
         "hypothesis": str(hypothesis),
         "colourings_used": merged,
-        "arms": {str(arm_name): dict(info) for arm_name, info in arms.items()},
+        "arms": copy.deepcopy({str(arm_name): dict(info) for arm_name, info in arms.items()}),
+        "datasets": copy.deepcopy({str(ds_name): dict(info) for ds_name, info in (datasets or {}).items()}),
         "dataset_origins": {str(k): str(v) for k, v in (dataset_origins or {}).items()},
     }
     out = folder / "colourings.yaml"
-    out.write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
+    out.write_text(
+        yaml.dump(payload, Dumper=_NoAliasSafeDumper, sort_keys=False),
+        encoding="utf-8",
+    )
     return out

@@ -278,3 +278,127 @@ def test_as_built_direct_namespace_empty_and_config_dict(tmp_path, monkeypatch):
     yaml_doc = yaml.safe_load((tmp_path / "benchmark" / "coloring" / "colourings.yaml").read_text(encoding="utf-8"))
     assert set(yaml_doc["arms"]) == {"plain", "comp", "both"}
     assert len(yaml_doc["arms"]["both"]["colourings_used"]) == 2
+
+
+def test_empty_painted_layer_raises_value_error(tmp_path):
+    """A layer that declares color_ids but paints zero nodes raises ValueError (blocker 2, M06)."""
+    ensure_metametro()
+    from metametro.bench.colourings import register, unregister
+    from metametro.contracts.colouring import paint_namespace
+
+    empty_name, empty_ns = "pgv_empty_layer", "pgv_empty_ns"
+
+    def apply_empty(graph, ctx):
+        return paint_namespace(graph, {}, namespace=empty_ns, values=["e0", "e1", "e2"])
+
+    register(empty_name, apply_empty, available=lambda g, ctx: True, namespace=empty_ns)
+    try:
+        bench_dir = _build_bench_with_colourings(tmp_path, ("composition_kmeans", empty_name))
+        with pytest.raises(ValueError, match="empty colour layer"):
+            load_bench_colour_matrix(bench_dir, (empty_name,))
+        with pytest.raises(ValueError, match="empty colour layer"):
+            load_bench_colour_matrix(bench_dir, ("composition_kmeans", empty_name))
+    finally:
+        unregister(empty_name)
+
+
+def test_dynamic_namespace_token_metadata_and_manifest_overrides(tmp_path):
+    """Requesting a dynamic colouring by namespace records exact namespace/n_colour_ids; manifest overrides apply."""
+    ensure_metametro()
+    from metametro.bench.colourings import unregister
+
+    v1_name, v1_ns = "pgv_ns_tok_a", "pgv_ns_tok_ns_a"
+    _register_test_colouring(v1_name, v1_ns, n_buckets=3, offset=0)
+    try:
+        bench_dir = _build_bench_with_colourings(tmp_path, ("composition_kmeans", v1_name))
+
+        # Request by namespace token directly (blocker 4)
+        mat_by_name, meta_by_name = load_bench_colour_matrix(bench_dir, (v1_name,))
+        mat_by_ns, meta_by_ns = load_bench_colour_matrix(bench_dir, (v1_ns,))
+        assert np.array_equal(mat_by_name, mat_by_ns)
+        assert meta_by_ns[0]["namespace"] == v1_ns
+        assert meta_by_ns[0]["n_colour_ids"] == 3
+        assert meta_by_name[0]["n_colour_ids"] == 3
+
+        # Manifest parameter & source overrides (kills M01, M02)
+        manifest_path = bench_dir / "manifest.yaml"
+        manifest = yaml.safe_load(manifest_path.read_text(encoding="utf-8"))
+        manifest["metametro_version"] = "9.9.9-probe"
+        manifest["metametro_commit"] = "deadbeef"
+        manifest["features"] = dict(manifest.get("features") or {}, kmer_k=6)
+        manifest["composition_n_clusters"] = 5
+        manifest["composition_seed"] = 7
+        manifest_path.write_text(yaml.safe_dump(manifest, sort_keys=False), encoding="utf-8")
+
+        _mat_c, meta_c = load_bench_colour_matrix(bench_dir, ("composition_kmeans",))
+        assert meta_c[0]["source"] == {"tool": "metametro", "version": "9.9.9-probe", "commit": "deadbeef"}
+        assert meta_c[0]["parameters"] == {
+            "composition_k": 6,
+            "composition_n_clusters": 5,
+            "composition_seed": 7,
+        }
+    finally:
+        unregister(v1_name)
+
+
+def test_mixed_bubble_and_bench_colourings_yaml_no_aliases_and_provenance(tmp_path, monkeypatch):
+    """Mixed [bubble, bench] runs record per-dataset metadata without contradictions or YAML aliases (blocker 3, M26, M27)."""
+    bench_dir = _build_bench_with_colourings(tmp_path, ("composition_kmeans",))
+    bench_graph = load_metametro_bench(bench_dir, name="bubble_bench")
+    bubble_graph = load_metametro_bubble()
+
+    mod = _load_run_hypothesis()
+    monkeypatch.setattr(mod, "ROOT", tmp_path)
+    monkeypatch.setattr(mod, "save_charts", lambda rows, dest: None)
+    cfg = {
+        "max_epochs": 1,
+        "patience": 1,
+        "lr": 0.05,
+        "seeds": [0],
+        "amber": "false",
+        "vaegbin_data": "",
+    }
+    csv_path = mod.main("coloring", graphs=[bubble_graph, bench_graph], config=cfg)
+    rows = list(csv.DictReader(csv_path.open(encoding="utf-8")))
+    by_pair = {(r["dataset"], r["arm"]): r["colouring_set"] for r in rows}
+    assert by_pair[("metametro_bubble", "cgt_colors")] == "kmeans_raw"
+    assert by_pair[("bubble_bench", "cgt_colors")] == "composition_kmeans"
+
+    yaml_path = tmp_path / "benchmark" / "coloring" / "colourings.yaml"
+    raw_yaml = yaml_path.read_text(encoding="utf-8")
+    assert "&id" not in raw_yaml and "*id" not in raw_yaml
+
+    doc = yaml.safe_load(raw_yaml)
+    bubble_entry = doc["datasets"]["metametro_bubble"]["arms"]["cgt_colors"]
+    bench_entry = doc["datasets"]["bubble_bench"]["arms"]["cgt_colors"]
+    assert bubble_entry["colouring_set"] == "kmeans_raw"
+    assert bubble_entry["colourings_used"][0]["source"]["tool"] == "paragvae"
+    assert bench_entry["colouring_set"] == "composition_kmeans"
+    assert bench_entry["colourings_used"][0]["source"]["tool"] == "metametro"
+    assert set(doc["arms"]["cgt_colors"]["by_dataset"]) == {"metametro_bubble", "bubble_bench"}
+
+    prov = (tmp_path / "benchmark" / "coloring" / "provenance.txt").read_text(encoding="utf-8")
+    assert "colourings_file: colourings.yaml" in prov
+
+
+def test_invalid_specs_dedup_and_no_labels_colouring_set(tmp_path):
+    """Invalid specs raise ValueError, duplicates collapse (M20), and no_labels keeps colouring_set (M16)."""
+    for bad in (["  "], ["+"], [","], 5, {"bad": " + "}):
+        with pytest.raises(ValueError):
+            arms_for("coloring", 1, 1, colourings=bad)
+
+    dedup = arms_for("coloring", 1, 1, colourings=["composition_kmeans", "composition_kmeans"])
+    assert [a.arm for a in dedup] == ["uncoloured", "composition_kmeans"]
+
+    graph = load_metametro_bubble()
+    graph.labels = np.full(graph.cgt.num_nodes, -1, dtype=np.int64)
+    row = run_arm(
+        graph,
+        Arm("coloring", "uncoloured", colors=False, max_epochs=1, patience=1),
+        seed=0,
+        work=tmp_path / "nolab",
+        amber="false",
+    )
+    assert row["status"] == "no_labels"
+    assert row["colouring_set"] == "none"
+    assert row["coloring_source"] == "none"
