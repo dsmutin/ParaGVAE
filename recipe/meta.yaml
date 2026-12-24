@@ -1,7 +1,7 @@
 # ParaGVAE is supported from a repository checkout (`pip install -e . --no-deps`):
 # the C++ trainer source (`cpp/`), `configs/datasets.yaml`, and `scripts/` live at
 # the checkout root and are resolved relative to the repository.
-# `metametro>=0.30.8` is a required runtime dependency that is not packaged on conda;
+# `metametro>=0.37.0` is a required runtime dependency that is not packaged on conda;
 # install it after creating the environment via `bash scripts/ci_install_metametro.sh`
 # or `pip install -e /path/to/MetaMetro --no-deps`.
 {% set version = load_file_contents("../VERSION").strip() %}
@@ -37,7 +37,7 @@ requirements:
     - gxx_linux-64 16.2.0
     - cami-amber 2.0.7
     - hdbscan 0.8.44
-    # metametro>=0.30.8 is required at runtime but is not a conda package (see header).
+    # metametro>=0.37.0 is required at runtime but is not a conda package (see header).
 
 test:
   imports:

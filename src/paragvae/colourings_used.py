@@ -222,7 +222,7 @@ def resolve_colouring_namespaces(
         return []
 
     registered = set(registered_names())
-    known_namespaces, _reverse = _known_namespaces_and_reverse_map()
+    known_namespaces, reverse_map = _known_namespaces_and_reverse_map()
 
     present_namespaces: set[str] = set()
     if bench_dir is not None:
@@ -232,6 +232,13 @@ def resolve_colouring_namespaces(
         present_namespaces = {str(row.get("namespace")) for row in (cdbg.colors or []) if row.get("namespace")}
 
     resolved: list[tuple[str, str | None]] = []
+    seen_pairs: set[tuple[str, str | None]] = set()
+
+    def _add(pair: tuple[str, str | None]) -> None:
+        if pair not in seen_pairs:
+            seen_pairs.add(pair)
+            resolved.append(pair)
+
     for token in normalized:
         if token in LOCAL_KMEANS_COLOURINGS:
             if bench_dir is not None:
@@ -239,16 +246,17 @@ def resolve_colouring_namespaces(
                     f"colouring {token!r} is local k-means and cannot be used on MetaMetro bench {bench_dir}; "
                     "a bench does not fall back to k-means."
                 )
-            resolved.append((token, "composition"))
+            _add((token, "composition"))
             continue
         if token in registered:
             ns = colouring_namespace(token)
             if ns is None and token != "as_built":
                 raise ValueError(f"registered MetaMetro colouring {token!r} declares no namespace")
-            resolved.append((token, ns))
+            _add((token, ns))
             continue
         if token in known_namespaces or token in present_namespaces:
-            resolved.append((token, token))
+            canonical_name = reverse_map.get(token, token)
+            _add((canonical_name, token))
             continue
         raise ValueError(f"unknown colouring or namespace: {token!r}")
     return resolved
@@ -354,13 +362,26 @@ def describe_colourings(
     assume_defaults: bool = True,
 ) -> list[dict[str, Any]]:
     """Build ``colourings_used`` entries matching the MetaMalevich/MetaMetro schema."""
+    ensure_metametro()
+    from metametro.bench.colourings import colouring_namespace
+
     mm_source = dict(source) if source is not None else metametro_source(manifest)
     counts = colour_id_counts(colors) if colors is not None else None
+    _known, reverse_map = _known_namespaces_and_reverse_map()
+
+    def _canonical_name(raw: Any) -> str:
+        token = str(raw)
+        if token == "as_built" or token in LOCAL_KMEANS_COLOURINGS:
+            return token
+        if colouring_namespace(token) is not None:
+            return token
+        return reverse_map.get(token, token)
+
     entries: list[dict[str, Any]] = []
     seen: set[str] = set()
 
     for raw_name in applied:
-        name = str(raw_name)
+        name = _canonical_name(raw_name)
         if name in seen:
             continue
         seen.add(name)
@@ -382,7 +403,7 @@ def describe_colourings(
         )
 
     for raw_name in requested or ():
-        name = str(raw_name)
+        name = _canonical_name(raw_name)
         if name in seen:
             continue
         seen.add(name)
