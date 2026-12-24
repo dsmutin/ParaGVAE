@@ -59,7 +59,7 @@ python research/run_all.py
 |--------|----------|
 | `research/feature_source` | Frozen VAE latent versus raw k-mer and depth |
 | `research/loss` | Edge BCE, marker push, or InfoNCE |
-| `research/coloring` | With or without CGT colour channels |
+| `research/coloring` | Uncoloured versus arbitrary MetaMetro colouring sets (`--colourings` / `colourings.yaml`) |
 | `research/graph_type` | Assembly edges versus feature kNN |
 | `research/multiscale` | Degree and local clustering, or the latent alone |
 | `research/clustering` | k-means versus average-linkage |
@@ -67,6 +67,29 @@ python research/run_all.py
 Paths, the score definition, and the recorded means are in [docs/reproduction.md](docs/reproduction.md), [docs/metametro.md](docs/metametro.md), and [docs/findings.md](docs/findings.md). Charts are under `benchmark/`.
 
 `paragvae --version` prints the `VERSION` file. Hypothesis runs are the scripts above.
+
+### Dynamic colouring sets and `colourings.yaml`
+
+For the `coloring` hypothesis, any set of colourings registered in MetaMetro (including variants registered dynamically at runtime via `metametro.bench.colourings.register`) can be selected from the CLI or `config["colourings"]` without editing ParaGVAE code:
+
+```bash
+python research/run_hypothesis.py coloring \
+    --colourings composition_kmeans \
+    --colourings composition_kmeans+decaying
+```
+
+- **Syntax:** `--colourings` is repeatable; each value is a colouring name, a MetaMetro namespace, or a `+`/`,`-separated combination (an `uncoloured` baseline arm is prepended unless `none` is listed). In YAML config, `colourings:` may be either a list of such strings/lists or a mapping `{arm_name: [colouring_name, ...]}` (empty list = uncoloured).
+- **No silent fallback:** On a MetaMetro bench, layers are loaded via `load_bench_cgt(bench_dir, namespaces=...)`. An unknown colouring name, a missing layer, an empty layer (zero painted nodes), or a local k-means name (`composition_kmeans_local` / `kmeans_raw`) raises `ValueError`. Arbitrary MetaMetro colourings require MetaMetro bench graphs (non-bench graphs such as `metametro_bubble` or VAEGbin bundles only support `uncoloured` or explicit local k-means `kmeans_raw` / `composition_kmeans_local`).
+- **Results and metadata:** `results.csv` records both `colouring_set` and `coloring_source` on every row. Next to `results.csv`, `research/run_hypothesis.py` writes `colourings.yaml` (referenced by `colourings_file: colourings.yaml` in `provenance.txt`) with keys `hypothesis`, `colourings_used`, `arms`, `datasets` (per-dataset `origin` and per-arm metadata so mixed bench/non-bench runs never contradict `results.csv`), and `dataset_origins`.
+- **`colourings_used` entry schema** (aligned with `metaMalevich`):
+  - `name`: registered MetaMetro colouring name (or explicit local k-means variant).
+  - `namespace`: colour-dictionary namespace (`null` for `as_built`).
+  - `variant`: colouring variant name.
+  - `method`: human-readable description of how the colours were produced.
+  - `parameters`: build parameters read from the bench `manifest.yaml` (or defaults).
+  - `source`: `{"tool": "metametro", "version", "commit"}` for MetaMetro benches, or `{"tool": "paragvae", "module": "paragvae.graphs.composition_colors"}` for explicit local k-means on non-bench graphs.
+  - `status`: `"applied"` (or `"skipped"` when describing an unapplied requested colouring via `describe_colourings`; missing bench layers raise `ValueError` during training).
+  - `n_colour_ids`: count of distinct `color_id` entries in that namespace on the graph.
 
 ### Command line
 

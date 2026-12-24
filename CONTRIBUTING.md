@@ -93,17 +93,17 @@ Train and score on a MetaMetro coloured graph tensor (`Cgt`). Do not keep a seco
 
 Do not add a new colouring method in this repository. Add it in MetaMetro and open a pull request there.
 
-Do not mock a colouring. The colouring arm (`cgt_colors`) uses only the `composition` namespace, loaded with `load_bench_cgt(..., namespaces=namespaces_for(("composition_kmeans",)))` when that namespace is present on the bench. It never asks `filter_colours` / `load_bench_*` for a namespace the graph lacks. `composition_colors` is a MetaMetro k-means helper used on graphs that have no bench (`mock_cgt` and VAEGbin bundles). A bench that lacks the composition layer is an error; it does not fall back to k-means.
+Do not mock a colouring. Any arm specifies its colourings via `Arm.colourings` (default `cgt_colors` uses `("composition_kmeans",)`), resolved dynamically against MetaMetro's colouring registry (`registered_names()` / `colouring_namespace()`) and loaded via `load_bench_cgt(bench_dir, namespaces=...)`. `composition_colors` is a MetaMetro k-means helper used only on non-bench graphs (`mock_cgt` and VAEGbin bundles) under the explicit local variant names `kmeans_raw` / `composition_kmeans_local`. On a MetaMetro bench, an unknown colouring, missing layer, empty layer (zero painted nodes), or local k-means request raises `ValueError`; it never falls back to k-means.
 
-Check that a selected colouring exists on the bench ToCUMG before training. If the colour matrix is empty and you expected a layer, stop.
+Check that every selected colouring exists and paints at least one node on the bench before training. If a selected layer is missing or empty, stop.
 
-`run_arm` records `coloring_source` on every row:
+`run_arm` records both `colouring_set` and `coloring_source` on every row, and `research/run_hypothesis.py` writes `colourings.yaml` next to `results.csv` using the 8-field `colourings_used` schema shared with `metaMalevich`:
 
 | Value | Meaning |
 |---|---|
 | `none` | The arm does not use colours |
-| `composition_kmeans` | Stored MetaMetro composition layer on a bench |
-| `kmeans_raw` | No bench; k-means colours from raw features (the standard path; the row flag is enough, no warning) |
+| `<name>` or `<a+b>` | Stored MetaMetro colouring(s) loaded from the bench (e.g. `composition_kmeans`, `composition_kmeans+decaying`) |
+| `kmeans_raw` / `composition_kmeans_local` | Explicit local k-means on non-bench graphs (`mock_cgt`, VAEGbin bundles) |
 
 Use `load_bench_cgt(..., namespaces=...)` to keep the layers an arm needs, after checking those namespaces exist on the graph. Gold labels for a MetaMetro bench come from `load_bench_gold` / `load_bench_gold_cgt` under `ground_truth/` (row-wise argmax of the gold colour matrix, or `-1` if the row is empty). Do not read a gold namespace (`taxon`, or `transport_type`/`route` on Saint Petersburg, or `type`/`name` on Roxel) as a colour, and do not fall back to `colors.tsv`. Geometric examples use `load_bench_states` plus those gold helpers, as in `paragvae.ds.load.load_geometric`.
 

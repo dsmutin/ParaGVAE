@@ -10,6 +10,14 @@ from pathlib import Path
 import numpy as np
 
 from paragvae.amber import score_bins
+from paragvae.colourings_used import (
+    LOCAL_KMEANS_COLOURINGS,
+    colouring_set_id,
+    describe_local_colouring,
+    load_bench_colour_matrix,
+    normalize_colouring_names,
+    resolve_colouring_namespaces,
+)
 from paragvae.graphs import StudyGraph, composition_colors
 from paragvae.metametro_path import training_arrays
 from paragvae.native import train_gcn_native
@@ -28,12 +36,23 @@ class Arm:
     joint: bool = False
     loss: str = "standard"
     colors: bool = False
+    colourings: tuple[str, ...] = ()
     graph: str = "assembly"
     multiscale: bool = False
     clustering: str = "kmeans"
     max_epochs: int = 25
     patience: int = 5
     lr: float = 0.05
+
+    def __post_init__(self) -> None:
+        normalized = normalize_colouring_names(self.colourings)
+        if normalized:
+            self.colourings = normalized
+            self.colors = True
+        elif self.colors:
+            self.colourings = ("composition_kmeans",)
+        else:
+            self.colourings = ()
 
 
 def amber_mode(value: object = "auto") -> str:
@@ -163,35 +182,66 @@ def composition_color_matrix(graph: StudyGraph) -> np.ndarray:
     return stored
 
 
-def coloring_source(graph: StudyGraph, arm: Arm) -> str:
-    """Name the colour layer an arm trains on.
+def arm_colour_matrix_and_meta(
+    graph: StudyGraph,
+    arm: Arm,
+) -> tuple[np.ndarray, str, list[dict]]:
+    """Resolve colour columns, source label, and ``colourings_used`` for ``arm``.
 
-    ``composition_kmeans`` is the stored MetaMetro layer on a bench.
-    ``kmeans_raw`` means the graph has no bench and ``_features`` computes
-    k-means colours from the raw features. Arms without colours get ``none``.
-    A bench that lacks the composition layer raises; it does not fall back.
+    For a MetaMetro bench every requested colouring is resolved dynamically
+    against MetaMetro's colouring registry and loaded from ``graph.bench_dir``
+    via ``load_bench_cgt(namespaces=...)``. Unknown or missing layers raise
+    ``ValueError`` without falling back to local k-means.
     """
-    if not arm.colors:
-        return "none"
+    n = int(np.asarray(graph.vae_features).shape[0])
+    if not arm.colourings:
+        return np.zeros((n, 0), dtype=np.uint8), "none", []
     if graph.bench_dir is not None:
-        stored = composition_color_matrix(graph)
-        if stored.ndim != 2 or stored.shape[1] == 0:
-            raise ValueError(
-                f"{graph.name} is a MetaMetro bench without a composition_kmeans "
-                "colour layer; the colouring arm does not fall back to k-means."
-            )
-        return "composition_kmeans"
-    return "kmeans_raw"
+        matrix, entries = load_bench_colour_matrix(graph.bench_dir, arm.colourings)
+        return matrix, colouring_set_id(arm.colourings), entries
+    if arm.colourings == ("composition_kmeans",):
+        local_name = "kmeans_raw"
+        mat = composition_colors(graph.raw_features, n_colors=8, seed=0)
+        return (
+            mat,
+            local_name,
+            [describe_local_colouring(local_name, n_colors=int(mat.shape[1]))],
+        )
+    if len(arm.colourings) == 1 and arm.colourings[0] in LOCAL_KMEANS_COLOURINGS:
+        local_name = arm.colourings[0]
+        mat = composition_colors(graph.raw_features, n_colors=8, seed=0)
+        return (
+            mat,
+            local_name,
+            [describe_local_colouring(local_name, n_colors=int(mat.shape[1]))],
+        )
+    resolve_colouring_namespaces(arm.colourings, bench_dir=None)
+    raise ValueError(
+        f"{graph.name} has no MetaMetro bench directory; cannot load MetaMetro "
+        f"colouring {colouring_set_id(arm.colourings)!r}."
+    )
+
+
+def coloring_source(graph: StudyGraph, arm: Arm) -> str:
+    """Name the colour layer or colouring set an arm trains on.
+
+    On a MetaMetro bench this is the unambiguous ``colouring_set_id`` of the
+    requested MetaMetro colourings (``composition_kmeans`` for the default
+    coloured arm, or ``name1+name2`` for multi-layer sets). On a non-bench
+    graph (VAEGbin / ``mock_cgt``) the default coloured arm records
+    ``kmeans_raw`` (or ``composition_kmeans_local`` when explicitly requested).
+    Arms without colours get ``none``. A bench that lacks a requested layer
+    raises ``ValueError``; it never falls back to local k-means.
+    """
+    _matrix, source, _entries = arm_colour_matrix_and_meta(graph, arm)
+    return source
 
 
 def _features(graph: StudyGraph, arm: Arm, indptr: np.ndarray, indices: np.ndarray) -> np.ndarray:
     base = graph.raw_features if arm.joint else graph.vae_features
     parts = [np.asarray(base, dtype=np.float32)]
-    if arm.colors:
-        if coloring_source(graph, arm) == "kmeans_raw":
-            stored = composition_colors(graph.raw_features, n_colors=8, seed=0)
-        else:
-            stored = composition_color_matrix(graph)
+    if arm.colourings:
+        stored, _source, _entries = arm_colour_matrix_and_meta(graph, arm)
         parts.append(stored.astype(np.float32))
     if arm.multiscale:
         parts.append(_degree_and_clustering(indptr, indices))
@@ -251,7 +301,8 @@ def run_arm(
             "n_edges": int(indices.shape[0]),
             "seconds": 0.0,
             "backend": "cpp",
-            "coloring_source": coloring_source(graph, arm),
+            "coloring_source": (src := coloring_source(graph, arm)),
+            "colouring_set": src,
         }
     indptr, indices = _topology(graph, arm)
     features = _features(graph, arm, indptr, indices)
@@ -300,5 +351,6 @@ def run_arm(
         "n_edges": int(indices.shape[0]),
         "seconds": round(time.perf_counter() - started, 3),
         "backend": "cpp",
-        "coloring_source": coloring_source(graph, arm),
+        "coloring_source": (src := coloring_source(graph, arm)),
+        "colouring_set": src,
     }
