@@ -57,6 +57,7 @@ Scaffold checklist. Check a box only after mandatory tests pass.
 - [x] Optional ParaGVAE GNN adapter (`gnn_adapter.py`) mapping MetaMalevich evidence graphs to GCN, GraphSAGE, and GAT encoders (#1296, version 0.11.0)
 - [x] Dynamic MetaMetro colouring sets (`Arm.colourings`, `colourings_used.py`, `--colourings` / `config.colourings`, `colourings.yaml`, `colouring_set` column; #203, version 0.12.0)
 - [x] Bump MetaMetro pin to `v0.37.0`, verify numeric `cfa` annotation layer compatibility (#1359), and map namespace tokens back to registered colouring names in `colourings_used` (#1373, version 0.12.1)
+- [x] Add verified Samovar entry to `cite/tools.bib` and add mandatory `tests/test_cite_bib.py` covering all integrated tools (#330, version 0.12.2)
 - [ ] Decide whether to add SOTA encoders (`mixhop`, `jknet`, `gps`, `unet`, `han`, `diffpool`) to `research/run_registry.py::ARMS` and publish updated `benchmark/registry/results.csv` (#244; awaiting Daniil)
 - [x] ``benchmark/registry/results.csv``: ``phage_x10`` recomputed on the rebuilt bench gold (version 0.7.13).
 - [ ] heldout_genera, low75half, half100half recompute — #1197
