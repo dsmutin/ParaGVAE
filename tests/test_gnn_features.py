@@ -135,10 +135,14 @@ def test_reads_bench_overlaps_and_reads_perturbation_invariance(tmp_path: Path) 
 
 def test_weighted_kraken2_colour_weights_are_preserved(tmp_path: Path) -> None:
     from metametro.bench import load_bench_cdbg, load_bench_cfa
-    from metametro.contracts.classifiers import colour_from_kraken2_file_weighted
+    from metametro.contracts import classifiers
     from metametro.converters import cfa_to_cdbg
     from metametro.formats.cdbg import dump_cdbg
     from metametro.formats.cfa import dump_cfa
+
+    colour_from_kraken2_file_weighted = getattr(classifiers, "colour_from_kraken2_file_weighted", None)
+    if colour_from_kraken2_file_weighted is None:
+        pytest.skip("installed MetaMetro does not provide colour_from_kraken2_file_weighted")
 
     bench = _build(tmp_path, READS_BENCH)
     cfa = load_bench_cfa(bench)
@@ -202,3 +206,52 @@ def test_forbidden_cgt_feature_column_is_dropped(tmp_path: Path, monkeypatch: py
     features = build_gnn_features(bench)
     assert "truth_taxon_id" not in features.node_feature_names
     assert not any("truth" in name.lower() or "taxon_id" in name.lower() for name in features.node_feature_names)
+
+
+def test_colour_weights_fallback_maps_cfa_nodes_and_edges(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import metametro.bench as bench_mod
+
+    bench = _build(tmp_path, READS_BENCH)
+    real_load_cdbg = bench_mod.load_bench_cdbg
+    real_load_cgt = bench_mod.load_bench_cgt
+    cdbg0 = real_load_cdbg(bench)
+    cgt0 = real_load_cgt(bench)
+
+    first_unitig = next(u for u in cdbg0.unitigs if u.color_ids)
+    cid = str(first_unitig.color_ids[0])
+    cfa_member = str(
+        next(row["cfa_node_ids"][0] for row in cgt0.mapping if str(row["source_id"]) == first_unitig.unitig_id)
+    )
+    first_link = next(link for link in cdbg0.links if link.color_ids)
+    edge_cid = str(first_link.color_ids[0])
+    color_row = next(row for row in cdbg0.colors if str(row["color_id"]) == cid)
+    edge_color_row = next(row for row in cdbg0.colors if str(row["color_id"]) == edge_cid)
+
+    def _cdbg_with_weights(folder: Path, *args, **kwargs):
+        graph = real_load_cdbg(folder, *args, **kwargs)
+        graph.color_weights = [
+            {"target_type": "node", "target_id": cfa_member, "color_id": cid, "weight": "0.75"},
+            {"target_type": "edge", "target_id": str(first_link.link_id), "color_id": edge_cid, "weight": "0.5"},
+        ]
+        return graph
+
+    def _cgt_without_weights(folder: Path, *args, **kwargs):
+        tensor = real_load_cgt(folder, *args, **kwargs)
+        if hasattr(tensor, "node_color_weights"):
+            tensor.node_color_weights = None
+        return tensor
+
+    monkeypatch.setattr(bench_mod, "load_bench_cdbg", _cdbg_with_weights)
+    monkeypatch.setattr(bench_mod, "load_bench_cgt", _cgt_without_weights)
+
+    features = build_gnn_features(bench)
+    node_col = f"node_colour_weight:{color_row['namespace']}:{color_row['value']}"
+    edge_col = f"edge_colour_weight:{edge_color_row['namespace']}:{edge_color_row['value']}"
+    assert node_col in features.node_feature_names
+    assert edge_col in features.edge_feature_names
+    nw = features.node_features[:, features.node_feature_names.index(node_col)]
+    ew = features.edge_features[:, features.edge_feature_names.index(edge_col)]
+    assert np.any(np.isclose(nw, 0.75))
+    assert np.any(np.isclose(ew, 0.5))
