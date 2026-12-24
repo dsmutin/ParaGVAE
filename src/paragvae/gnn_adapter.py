@@ -63,6 +63,9 @@ def resolve_evidence_graph(
     edges:
         Graph edges in MetaMalevich format: dicts with ``"source"``, ``"target"``,
         and optional positive ``"weight"`` (defaults to ``1.0``). Never mutated.
+        Note: ``gcn`` and ``sage`` use edge weights via normalized adjacency;
+        ``gat`` in ``paragvae.models.arch`` computes attention over unweighted
+        graph topology (zero-weight edges are still excluded).
     architecture:
         One of ``"gcn"``, ``"sage"`` (or ``"graphsage"``), or ``"gat"``.
     node_features:
@@ -88,7 +91,10 @@ def resolve_evidence_graph(
     if not distributions:
         return {}
 
-    node_ids = sorted(str(node_id) for node_id in distributions)
+    for node_id in distributions:
+        if not isinstance(node_id, str):
+            raise TypeError(f"distribution node id must be str, got {type(node_id).__name__}")
+    node_ids = sorted(distributions)
     node_index = {node_id: idx for idx, node_id in enumerate(node_ids)}
     cleaned = {node_id: _normalize_distribution(distributions[node_id]) for node_id in node_ids}
     taxa = sorted({taxon_id for dist in cleaned.values() for taxon_id in dist})
