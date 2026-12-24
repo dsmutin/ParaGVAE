@@ -53,6 +53,22 @@ def test_toy_features_are_deterministic_and_match_unitig_lengths(tmp_path: Path)
     assert np.all(expected_lengths > 0)
     np.testing.assert_array_equal(first.node_features[:, length_idx], expected_lengths)
 
+    assert "coverage" in first.node_feature_names
+    cov_col = first.node_features[:, first.node_feature_names.index("coverage")]
+    assert np.all(np.isfinite(cov_col)) and np.any(cov_col > 0)
+
+    node_colour_cols = [i for i, n in enumerate(first.node_feature_names) if n.startswith("node_colour:")]
+    edge_colour_cols = [i for i, n in enumerate(first.edge_feature_names) if n.startswith("edge_colour:")]
+    assert len(node_colour_cols) > 0 and np.any(first.node_features[:, node_colour_cols] > 0)
+    assert len(edge_colour_cols) > 0 and np.any(first.edge_features[:, edge_colour_cols] > 0)
+
+    idx_by_id = {uid: i for i, uid in enumerate(first.node_ids)}
+    expected_edges = np.array(
+        [[idx_by_id[link.source] for link in cdbg.links], [idx_by_id[link.target] for link in cdbg.links]],
+        dtype=np.int64,
+    )
+    np.testing.assert_array_equal(first.edge_index, expected_edges)
+
     joined = " ".join(first.node_feature_names + first.edge_feature_names).lower()
     for token in ("truth", "gold", "ground_truth", "simulation", "minimap"):
         assert token not in joined
