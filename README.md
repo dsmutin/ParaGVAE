@@ -16,7 +16,7 @@ Documentation of the checks lives on the [wiki](https://github.com/dsmutin/ParaG
 1. Load an assembly as a CGT. Topology stays a SciPy CSR matrix (`indptr`, `indices`). Node features are a frozen VAE latent or raw k-mer and depth. Discrete colours, when that arm asks for them, are extra `uint8` channels. Genome labels are used only to choose `k` and to score; they are not features and they do not enter the loss.
 2. Train a 2-layer GCN in `cpp/gcn_train`. One fifth of the undirected edges are held out and removed from the propagation operator. Training stops early (learning rate 0.05, at most 60 epochs, patience 8, from `configs/datasets.yaml`).
 3. Cluster the embedding. The default is k-means. The clustering check also runs average-linkage agglomerative clustering. `k` is the number of ground-truth genomes and is the same for every arm of a check.
-4. Score contig F1 and adjusted Rand index. A separate stage writes AMBER `f1_score_seq` (`amber_f1`) on the same bins when gold is available. VAMB is not rerun.
+4. Score contig F1 and adjusted Rand index. A separate stage writes AMBER `f1_score_seq` (`amber_f1`) on the same bins when gold is available. The external VAMB package is not rerun in the six-hypothesis grid (a NumPy port of VAMB's iterative medoid clusterer is implemented in `paragvae.models.cluster_methods.cluster_vamb`, available via `--clustering vamb` and evaluated in `benchmark/registry/`).
 
 ```text
 configs/datasets.yaml
@@ -39,7 +39,7 @@ pip install -e . --no-deps
 
 `scripts/ci_install_metametro.sh` installs the pinned MetaMetro tag (`PIN`) in editable mode; it is used both locally and in GitHub Actions. If you already have a local MetaMetro checkout at or above `PIN`, install it with `pip install -e /path/to/MetaMetro --no-deps` instead.
 
-`environment.yml` sets `PYTHONPATH=src` and pins Python 3.12. ParaGVAE is supported from a repository checkout (`pip install -e . --no-deps`), because `cpp/`, `configs/`, and `scripts/` are resolved relative to the checkout root; `recipe/meta.yaml` reflects this checkout-based layout and the same conda runtime packages (with `metametro` installed separately from git). The editable install puts the `paragvae` CLI on `PATH`, and the C++ trainer is compiled on first use.
+`environment.yml` sets `PYTHONPATH=src` and pins Python 3.12. ParaGVAE is supported from a repository checkout (`pip install -e . --no-deps`), because `cpp/`, `configs/`, and `scripts/` are resolved relative to the checkout root; `recipe/meta.yaml` reflects this checkout-based layout and the same conda runtime packages (with `metametro` installed separately from git). The editable install puts the `paragvae` CLI on `PATH`. The C++ trainer (`cpp/gcn_train.cpp`, used by the six-hypothesis grid) is compiled on first use; other encoders (CLI arms, `research/run_registry.py`, `heads`, `ssl`, `models/arch.py`, `models/sota.py`) are pure NumPy and do not need it.
 
 ## Usage
 

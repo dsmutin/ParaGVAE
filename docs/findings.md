@@ -1,6 +1,6 @@
 # Hypothesis checks on CGT tensors
 
-Score in the tables below: contig F1 and ARI after k-means, unless the clustering folder says otherwise. `k` is the number of ground-truth genomes. VAMB is not rerun. A later run also writes AMBER `f1_score_seq` as `amber_f1`. Those AMBER numbers are not in this file yet. Means are over seeds 0 and 1. Contig F1 matches a genome to the cluster with the largest overlap, so the score does not depend on cluster ids.
+Score in the tables below: contig F1 and ARI after k-means, unless the clustering folder says otherwise. `k` is the number of ground-truth genomes. The external VAMB package is not rerun in the six-hypothesis grid (a NumPy port of VAMB's iterative medoid clusterer lives in `paragvae.models.cluster_methods.cluster_vamb` and is evaluated in `benchmark/registry/`). A later run also writes AMBER `f1_score_seq` as `amber_f1`. Those AMBER numbers are not in this file yet. Means are over seeds 0 and 1. Contig F1 matches a genome to the cluster with the largest overlap, so the score does not depend on cluster ids.
 
 The GCN is trained on undirected edges. One fifth are held out and removed from the propagation operator. Learning rate 0.05, at most 60 epochs, patience 8. Illumina fits hit that cap, so those rows are a shared budget. Provenance for each folder is `benchmark/<hypothesis>/provenance.txt`. `metametro_version` is the installed MetaMetro package; `metametro_pin` is the pin from `PIN` in `scripts/ci_install_metametro.sh`.
 
@@ -25,13 +25,13 @@ No loss leads on every dataset:
 
 ## Colouring
 
-Discrete colours (CFA sample colours on the bubble; 8-way k-mer composition elsewhere) are concatenated only in the colour arm.
+Discrete colours (CFA sample colours on the bubble; 8-way k-mer + depth k-means on non-bench graphs via MetaMetro `kmeans_onehot`, or stored MetaMetro colouring layers on benches via `--colourings`) are concatenated only in the colour arm. The committed historical numbers below were recorded at commit `5a45e64` with the earlier scikit-learn k-means on k-mer + depth.
 
 The effect is not the same on every graph. Strong100 stays at 0.313 vs 0.312. ONT 100M falls from 0.320 to 0.202. ONT 1B rises from 0.354 to 0.421 and Illumina from 0.165 to 0.199, while ARI does not rise on either. The bubble is unchanged at 0.750.
 
 ## Graph type
 
-`knn_kmer` is skipped when it would copy `knn_vae`. That happens for the bubble, both ONT graphs, and Illumina (`benchmark/graph_type/skipped.csv`). Strong100 keeps both kNN arms; assembly contig F1 is 0.312, k-mer kNN 0.298, latent kNN 0.290.
+`knn_kmer` is skipped when it would copy `knn_vae`. That happens for the bubble, both ONT graphs, and Illumina (`benchmark/graph_type/skipped.csv`). On `metametro_bubble`, `assembly` contig F1 is 0.750 vs `knn_vae` 0.500. Strong100 keeps both kNN arms; assembly contig F1 is 0.312, k-mer kNN 0.298, latent kNN 0.290.
 
 ONT 100M's assembly graph has 23 undirected edges besides self-loops, and 353 of 383 nodes are isolated. Its kNN contig F1 is 0.333 vs assembly 0.320. That is not a comparison against a connected assembly graph. ONT 1B kNN is 0.381 vs assembly 0.354. Illumina kNN is 0.228 vs assembly 0.165, with a lower ARI (0.037 vs 0.061).
 

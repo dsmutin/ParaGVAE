@@ -8,7 +8,7 @@ Historical May 2026 runs lived in `AIRI_may` and mixed three scores (internal co
 - contig F1 = majority-genome overlap; ARI from scikit-learn
 - AMBER `f1_score_seq` is a later stage on the same bins (`amber_f1`, `amber_ap`, `amber_ar`). It does not replace contig F1. The grid flag `amber` (default `auto`) skips this stage with one warning when gold paths are empty, keeps the `amber_*` columns empty, and still writes F1 and ARI. `amber: true` requires gold; `amber: false` turns the stage off.
 
-VAMB is not re-run. Contig F1 will not match `results_final_summary.md`. AMBER is the sequence-level score from `amber.py`.
+The external VAMB package is not re-run in the six-hypothesis grid (a NumPy port of VAMB's iterative medoid clusterer is in `paragvae.models.cluster_methods.cluster_vamb` and evaluated in `benchmark/registry/`). Contig F1 will not match `results_final_summary.md`. AMBER is the sequence-level score from `amber.py`.
 
 ## Arms
 
