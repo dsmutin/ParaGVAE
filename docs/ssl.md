@@ -12,7 +12,7 @@ The path is:
 8. Kraken taxids become CFA colours (`namespace` `kraken2`, `value` the taxid) and `cfa_to_cdbg` / `cdbg_to_cgt` project them into CGT `node_colors` / `edge_colors` (`uint8`). Edges stay uncoloured. Training reads that tensor.
 9. `fit_supervised_gcn` trains a two-layer GCN on an observed-node mask.
 
-`samovar`, `megahit`, and `kraken2` are external binaries. They are not conda packages and they are not pinned in `environment.yml`. `require_tools` checks all three and raises `FileNotFoundError` naming every missing executable. `ssl_plan` only builds argument lists. `run_ssl` is what starts the processes, and only after `require_tools` succeeds.
+`samovar`, `megahit`, and `kraken2` are external CLI binaries and are not pinned in `environment.yml` (`megahit` and `kraken2` are available on `bioconda`, while `samovar` is installed separately). `require_tools` checks all three and raises `FileNotFoundError` naming every missing executable. `ssl_plan` only builds argument lists. `run_ssl` is what starts the processes, and only after `require_tools` succeeds.
 
 `megahit_toolkit` is the FASTG converter shipped beside MEGAHIT. `run_ssl` raises `FileNotFoundError` if that executable is missing too.
 
