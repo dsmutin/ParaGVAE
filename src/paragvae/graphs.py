@@ -32,6 +32,39 @@ class StudyGraph:
     sequence_ids: list[str]
     gold: dict[str, tuple[str, int]] | None = None
     bench_dir: Path | None = None
+    kmer_features: np.ndarray | None = None
+    coverage_features: np.ndarray | None = None
+    contig_lengths: np.ndarray | None = None
+
+
+def split_feature_columns(
+    features: np.ndarray,
+    feature_names: list[str] | tuple[str, ...] | None,
+) -> tuple[np.ndarray | None, np.ndarray | None]:
+    """Split a 2-D node feature matrix into k-mer and coverage blocks by column name.
+
+    Returns ``(kmer, coverage)`` where each entry is a float32 sub-matrix or
+    ``None`` when no columns match. Never selects columns by positional index.
+    """
+    mat = np.asarray(features, dtype=np.float32)
+    if mat.ndim != 2:
+        raise ValueError(f"node features must be 2-d, got shape {mat.shape}")
+    names = [str(name) for name in (feature_names or ())]
+    if not names:
+        return None, None
+    if len(names) != mat.shape[1]:
+        raise ValueError(
+            f"node_feature_names length ({len(names)}) does not match feature columns ({mat.shape[1]})"
+        )
+    kmer_cols = [i for i, name in enumerate(names) if name.startswith("kmer:")]
+    cov_cols = [
+        i
+        for i, name in enumerate(names)
+        if name in ("coverage", "depth") or name.startswith("coverage:") or name.startswith("depth:")
+    ]
+    kmer = mat[:, kmer_cols].copy() if kmer_cols else None
+    cov = mat[:, cov_cols].copy() if cov_cols else None
+    return kmer, cov
 
 
 def cgt_from_csr(
@@ -179,6 +212,8 @@ def load_vaegbin_bundle(root: str | Path, name: str | None = None) -> StudyGraph
         raw_features=raw,
         labels=labels,
         sequence_ids=node_ids,
+        kmer_features=kmer,
+        coverage_features=depth,
     )
 
 
@@ -208,6 +243,7 @@ def load_metametro_bubble() -> StudyGraph:
         labels=labels,
         sequence_ids=sequence_ids,
         gold=gold,
+        contig_lengths=np.asarray([len(unitig.sequence) for unitig in unitigs], dtype=np.float64),
     )
 
 
@@ -294,14 +330,18 @@ def load_metametro_bench(outdir: str | Path, name: str | None = None) -> StudyGr
     if len(sequence_ids) != features.shape[0]:
         raise ValueError(f"{label}: CGT mapping length does not match the node count")
     lengths = {unitig.unitig_id: len(unitig.sequence) for unitig in cdbg.unitigs}
+    missing_unitigs = [sid for sid in sequence_ids if sid not in lengths]
+    if missing_unitigs:
+        raise ValueError(f"{label}: unitig {missing_unitigs[0]} is missing from the CDBG")
+    contig_lengths = np.asarray([lengths[sid] for sid in sequence_ids], dtype=np.float64)
+    feature_names = [str(n) for n in (cgt.metadata or {}).get("node_feature_names") or []]
+    kmer_features, coverage_features = split_feature_columns(features, feature_names)
     values = gold_labels.values
     gold: dict[str, tuple[str, int]] = {}
     for sequence_id, code in zip(sequence_ids, labels):
         if int(code) < 0:
             continue
         genome = values[int(code)] if int(code) < len(values) else str(int(code))
-        if sequence_id not in lengths:
-            raise ValueError(f"{label}: unitig {sequence_id} is missing from the CDBG")
         gold[sequence_id] = (str(genome), int(lengths[sequence_id]))
     return StudyGraph(
         name=label,
@@ -313,4 +353,7 @@ def load_metametro_bench(outdir: str | Path, name: str | None = None) -> StudyGr
         sequence_ids=sequence_ids,
         gold=gold or None,
         bench_dir=folder,
+        kmer_features=kmer_features,
+        coverage_features=coverage_features,
+        contig_lengths=contig_lengths,
     )

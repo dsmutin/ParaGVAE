@@ -82,6 +82,7 @@ def load_heldout_graph(
         raw_features=features.copy(),
         labels=labels,
         sequence_ids=[unitig.unitig_id for unitig in unitigs],
+        contig_lengths=np.asarray([len(unitig.sequence) for unitig in unitigs], dtype=np.float64),
     )
 
 

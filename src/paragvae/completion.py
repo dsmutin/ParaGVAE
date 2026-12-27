@@ -160,7 +160,10 @@ def load_completion(name: str, path: Path) -> tuple[StudyGraph, BioTargets | Non
     if len(unitigs) != len(graph.labels):
         raise ValueError(f"{name} unitig count does not match the loaded graph")
     members = [[str(member) for member in unitig.members] for unitig in unitigs]
-    lengths = np.asarray(graph.raw_features[:, 0], dtype=np.float64)
+    if graph.contig_lengths is not None:
+        lengths = np.asarray(graph.contig_lengths, dtype=np.float64)
+    else:
+        lengths = np.asarray([len(unitig.sequence) for unitig in unitigs], dtype=np.float64)
     return graph, load_kraken_targets(calls, counts, members, lengths)
 
 
