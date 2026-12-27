@@ -18,7 +18,7 @@ from paragvae.colourings_used import (
     normalize_colouring_names,
     resolve_colouring_namespaces,
 )
-from paragvae.graphs import StudyGraph, composition_colors
+from paragvae.graphs import StudyGraph, composition_colors, split_feature_columns
 from paragvae.metametro_path import training_arrays
 from paragvae.native import train_gcn_native
 from paragvae.score import evaluate
@@ -111,9 +111,32 @@ def same_feature_matrices(graph: StudyGraph) -> bool:
     return vae.shape == raw.shape and np.array_equal(vae, raw)
 
 
+def kmer_feature_matrix(graph: StudyGraph) -> np.ndarray:
+    """Return the k-mer feature matrix for ``knn_kmer`` without coverage columns.
+
+    Uses ``graph.kmer_features`` when populated, else selects ``kmer:*`` columns
+    by name from ``graph.cgt.metadata['node_feature_names']``, falling back to
+    ``graph.raw_features`` when no named k-mer columns are present.
+    """
+    kmer = getattr(graph, "kmer_features", None)
+    if kmer is not None:
+        return np.asarray(kmer, dtype=np.float32)
+    cgt = getattr(graph, "cgt", None)
+    names = (getattr(cgt, "metadata", None) or {}).get("node_feature_names") if cgt is not None else None
+    if names:
+        split_kmer, _cov = split_feature_columns(graph.raw_features, names)
+        if split_kmer is not None:
+            return split_kmer
+    return np.asarray(graph.raw_features, dtype=np.float32)
+
+
 def arm_is_redundant(graph: StudyGraph, arm: Arm) -> bool:
     """Skip a second kNN arm when it would rebuild the same graph."""
-    return arm.graph == "knn_kmer" and same_feature_matrices(graph)
+    if arm.graph != "knn_kmer":
+        return False
+    vae = np.asarray(graph.vae_features)
+    kmer = kmer_feature_matrix(graph)
+    return vae.shape == kmer.shape and np.array_equal(vae, kmer)
 
 
 def _topology(graph: StudyGraph, arm: Arm) -> tuple[np.ndarray, np.ndarray]:
@@ -134,7 +157,7 @@ def _topology(graph: StudyGraph, arm: Arm) -> tuple[np.ndarray, np.ndarray]:
         cache[arm.graph] = cached
         return cached
     if arm.graph == "knn_kmer":
-        adjacency = knn_adjacency(graph.raw_features, k=5)
+        adjacency = knn_adjacency(kmer_feature_matrix(graph), k=5)
         cached = adjacency.indptr.astype(np.int64), adjacency.indices.astype(np.int64)
         cache[arm.graph] = cached
         return cached
